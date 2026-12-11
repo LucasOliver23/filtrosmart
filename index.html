@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FiltroSmart — Similares</title>
+<style>
+  :root{--bg:#070b12;--panel:#0e1622;--panel2:#13202f;--line:#1e3049;--txt:#eef4fb;
+        --mut:#93a7bd;--acc:#22e58a;--acc2:#12b76a;--warn:#ffb020;--radius:18px}
+  *{box-sizing:border-box;margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{background:radial-gradient(1100px 500px at 80% -10%,#10301f 0,var(--bg) 55%);color:var(--txt);min-height:100vh}
+  header{display:flex;align-items:center;gap:14px;padding:18px 26px;border-bottom:1px solid var(--line)}
+  .logo{width:52px;height:52px;border-radius:15px;background:linear-gradient(145deg,var(--acc),#0a7a4b);
+        display:grid;place-items:center;font-size:27px;box-shadow:0 0 26px #22e58a55}
+  header h1{font-size:27px;letter-spacing:.2px} header h1 span{color:var(--acc)}
+  header p{color:var(--mut);font-size:14px}
+  .stats{margin-left:auto;display:flex;gap:10px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px 16px;text-align:center}
+  .stat b{font-size:19px;color:var(--acc);display:block}.stat small{color:var(--mut);font-size:11px;text-transform:uppercase}
+  main{max-width:1180px;margin:0 auto;padding:26px 22px 90px}
+  .hero{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);
+        border-radius:24px;padding:30px;box-shadow:0 18px 50px #0008}
+  .hero h2{font-size:30px;margin-bottom:6px}.hero p{color:var(--mut);margin-bottom:20px;font-size:16px}
+  .busca{display:flex;gap:12px}
+  .busca input{flex:1;min-width:0;font-size:24px;padding:19px 22px;border-radius:16px;border:2px solid var(--line);
+               background:#0a111c;color:var(--txt);text-transform:uppercase;outline:none}
+  .busca input:focus{border-color:var(--acc)}
+  .busca button{font-size:20px;font-weight:800;padding:0 38px;border:0;border-radius:16px;cursor:pointer;
+                background:linear-gradient(145deg,var(--acc),var(--acc2));color:#04150c}
+  .atalhos{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+  .atalhos button{background:#0a111c;border:1px solid var(--line);color:var(--mut);border-radius:999px;
+                  padding:9px 16px;font-size:15px;cursor:pointer}
+  .atalhos button:hover{color:var(--acc);border-color:var(--acc)}
+  .abas{display:flex;gap:10px;margin:26px 0 16px}
+  .abas button{flex:1;padding:16px;font-size:17px;font-weight:700;border-radius:15px;cursor:pointer;
+               background:var(--panel);border:1px solid var(--line);color:var(--mut)}
+  .abas button.on{background:var(--panel2);color:var(--acc);border-color:var(--acc)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin-bottom:16px}
+  .topo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .codigo{font-size:30px;font-weight:900}.marca{color:var(--acc);font-weight:800;font-size:18px}
+  .selo{background:#0d2b1c;color:var(--acc);border:1px solid #175c3a;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:700}
+  .selo.tipo{background:#12263d;color:#7cc4ff;border-color:#1e4468}
+  .fonte{color:var(--mut);font-size:13px;margin-top:7px}
+  .desc{color:var(--mut);font-size:14px;margin-top:9px;line-height:1.5;white-space:pre-line}
+  .grupos{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:10px;margin-top:14px}
+  .grupo{background:#0a111c;border:1px solid var(--line);border-radius:13px;padding:11px 12px}
+  .logo-marca{display:inline-flex;align-items:center;gap:7px;font-weight:900;font-style:italic;letter-spacing:.4px;
+        font-size:14px;padding:5px 11px;border-radius:8px;margin-bottom:9px;color:#fff;text-transform:uppercase}
+  .logo-marca i{width:9px;height:9px;border-radius:50%;background:#fff;opacity:.9}
+  .chip{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:9px;
+        padding:6px 10px;margin:0 5px 6px 0;font-size:16px;font-weight:800;cursor:pointer}
+  .chip:hover{border-color:var(--acc)} .chip.eu{border-color:var(--acc);color:var(--acc)}
+  .chip small{display:block;font-size:10px;color:var(--warn);font-weight:700;text-transform:uppercase}
+  .acoes{display:flex;gap:11px;margin-top:18px;flex-wrap:wrap}
+  .acoes button{flex:1;min-width:170px;padding:16px;font-size:17px;font-weight:800;border-radius:14px;cursor:pointer;
+                border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
+  .acoes button.verde{background:linear-gradient(145deg,var(--acc),var(--acc2));color:#04150c;border:0}
+  .vazio{text-align:center;padding:44px 20px;color:var(--mut);font-size:17px;line-height:1.6}
+  .vazio b{color:var(--txt);font-size:22px}
+  form.pedido{display:grid;gap:11px;margin-top:18px;text-align:left}
+  form.pedido input,form.pedido textarea{padding:15px;border-radius:13px;border:1px solid var(--line);
+        background:#0a111c;color:var(--txt);font-size:17px;width:100%}
+  .lista{display:grid;gap:11px}
+  .item{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:17px 20px;cursor:pointer;
+        display:flex;justify-content:space-between;gap:14px;align-items:center}
+  .item b{font-size:20px}.item small{color:var(--mut);display:block;margin-top:3px;line-height:1.45}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--acc);color:#04150c;
+         font-weight:800;padding:15px 26px;border-radius:999px;display:none;z-index:9;font-size:16px}
+  @media(max-width:760px){.stats{display:none}.busca{flex-direction:column}.busca button{padding:17px}.hero h2{font-size:24px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🔍</div>
+  <div><h1>Filtro<span>Smart</span></h1><p>Similares e conversões de filtros</p></div>
+  <div class="stats">
+    <div class="stat"><b id="st-codigos">–</b><small>códigos</small></div>
+    <div class="stat"><b id="st-marcas">–</b><small>marcas</small></div>
+    <div class="stat"><b id="st-decl">–</b><small>catálogos</small></div>
+  </div>
+</header>
+<main>
+  <section class="hero">
+    <h2>Qual filtro serve no lugar deste?</h2>
+    <p>Digite o código que o cliente trouxe — de qualquer marca. A gente mostra os similares na hora.</p>
+    <div class="busca">
+      <input id="q" placeholder="Ex.: PSL962" autocomplete="off" enterkeyhint="search">
+      <button onclick="buscar()">Buscar</button>
+    </div>
+    <div class="atalhos" id="atalhos"></div>
+  </section>
+
+  <nav class="abas">
+    <button id="aba-resultado" class="on" onclick="aba('resultado')">Similares</button>
+    <button id="aba-favoritos" onclick="aba('favoritos')">Favoritos</button>
+    <button id="aba-historico" onclick="aba('historico')">Histórico</button>
+    <button id="aba-planilhas" onclick="aba('planilhas')">📁 Planilhas</button>
+  </nav>
+
+  <section id="painel-resultado"><div class="vazio">👆<br><b>Digite um código para começar</b><br>Vale código Tecfil, Wega, Mahle, Mann, Fleetguard, Donaldson, OEM…</div></section>
+  <section id="painel-favoritos" hidden><div class="lista" id="lista-favoritos"></div></section>
+  <section id="painel-historico" hidden><div class="lista" id="lista-historico"></div></section>
+  <section id="painel-planilhas" hidden>
+    <div class="card">
+      <h3 style="font-size:21px;margin-bottom:6px">Planilhas da base</h3>
+      <p style="color:var(--mut);margin-bottom:16px">Envie uma planilha nova para somar à base (mesmo nome substitui a anterior) ou remova uma que não usa mais. Vale Hifi, Tecfil, Mahle, Hengst, Wega, Fleetguard, Donaldson…</p>
+      <div class="busca"><input type="file" id="arquivo" accept=".xlsx,.xlsm" style="font-size:16px;text-transform:none;padding:15px">
+      <button onclick="enviarPlanilha()">Adicionar</button></div>
+      <div id="fontes" class="lista" style="margin-top:18px"></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script>
+// Versão online: a base inteira (base.json.gz, ~1 MB) carrega no navegador
+// e a busca roda local — abre de qualquer lugar, sem servidor ligado.
+let BASE=null, INDICE=new Map();
+const normJs=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+const PAPEIS=["base","concorrente","OEM","kit","interno"];
+async function carregarBase(){
+  if(BASE) return BASE;
+  const resp=await fetch("base.json.gz");
+  const texto=await new Response(resp.body.pipeThrough(new DecompressionStream("gzip"))).text();
+  BASE=JSON.parse(texto);
+  BASE.decl.forEach((d,i)=>{ for(const m of BASE.membros[i]){
+    const k=normJs(m[1]); if(!INDICE.has(k)) INDICE.set(k,[]);
+    if(!INDICE.get(k).includes(i)) INDICE.get(k).push(i); }});
+  return BASE;
+}
+function buscarLocal(codigo){
+  const alvo=normJs(codigo), ids=(INDICE.get(alvo)||[]).slice(0,12);
+  if(!ids.length){
+    const sug=[...INDICE.keys()].filter(k=>k.startsWith(alvo.slice(0,Math.max(3,alvo.length-1)))).slice(0,8);
+    return {encontrado:false,codigo,sugestoes:sug};
+  }
+  const declaracoes=ids.map(i=>{const d=BASE.decl[i];const grupos=new Map();
+    for(const m of BASE.membros[i]){const marca=BASE.marcas[m[0]];
+      if(!grupos.has(marca))grupos.set(marca,[]);
+      grupos.get(marca).push({codigo:m[1],papel:PAPEIS[m[2]],consultado:normJs(m[1])===alvo});}
+    return {marca_base:BASE.marcas[d[0]],codigo_base:d[1],tipo:d[2],descricao:d[3],
+            fonte:BASE.fontes[d[4]],grupos:[...grupos].map(([marca,codigos])=>({marca,codigos}))};});
+  declaracoes.sort((a,b)=>b.grupos.reduce((n,g)=>n+g.codigos.length,0)-a.grupos.reduce((n,g)=>n+g.codigos.length,0));
+  return {encontrado:true,codigo,declaracoes};
+}
+const fetchOriginal=window.fetch.bind(window);
+window.fetch=async(url,opts)=>{
+  const u=String(url);
+  if(!u.startsWith("/api/")) return fetchOriginal(url,opts);
+  await carregarBase();
+  const json=obj=>new Response(JSON.stringify(obj),{headers:{"Content-Type":"application/json"}});
+  const params=new URLSearchParams(u.split("?")[1]||"");
+  if(u.startsWith("/api/buscar")){
+    const cfg=window.FILTROSMART_SUPABASE||{};
+    if(cfg.url&&cfg.anonKey){ try{ return json(await buscarNuvem(params.get("codigo")||"",cfg)); }
+      catch(e){ /* nuvem fora: cai para a base embutida */ } }
+    return json(buscarLocal(params.get("codigo")||""));
+  }
+  if(u.startsWith("/api/stats")) return json({codigos:INDICE.size,marcas:BASE.marcas.length,declaracoes:BASE.decl.length});
+  if(u.startsWith("/api/fontes/upload")) return json({erro:"Na versão online, planilha nova entra numa atualização da base — me manda que eu gero a nova base."});
+  if(u.startsWith("/api/fontes/remover")) return json({erro:"Na versão online, remover planilha é numa atualização da base."});
+  if(u.startsWith("/api/fontes")){const cont={};BASE.decl.forEach(d=>cont[BASE.fontes[d[4]]]=(cont[BASE.fontes[d[4]]]||0)+1);
+    return json({fontes:Object.entries(cont).map(([fonte,declaracoes])=>({fonte,declaracoes}))});}
+  if(u.startsWith("/api/internet")) return json({resultados:[],candidatos:[]});
+  if(u.startsWith("/api/pedido")){const lista=JSON.parse(localStorage.getItem("pedidos")||"[]");
+    lista.push(JSON.parse(opts.body));localStorage.setItem("pedidos",JSON.stringify(lista));
+    return json({ok:true});}
+  return json({erro:"rota desconhecida"});
+};
+async function buscarNuvem(codigo,cfg){
+  const alvo=normJs(codigo), h={apikey:cfg.anonKey,Authorization:"Bearer "+cfg.anonKey};
+  const ms=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?codigo_norm=eq.${alvo}&select=declaracao_id&limit=50`,{headers:h})).json();
+  const ids=[...new Set(ms.map(m=>m.declaracao_id))].slice(0,12);
+  if(!ids.length) return {encontrado:false,codigo,sugestoes:[]};
+  const decl=await (await fetchOriginal(`${cfg.url}/rest/v1/declaracoes?id=in.(${ids.join(",")})&select=*`,{headers:h})).json();
+  const todos=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?declaracao_id=in.(${ids.join(",")})&select=*`,{headers:h})).json();
+  const declaracoes=decl.map(d=>{const grupos=new Map();
+    for(const m of todos.filter(x=>x.declaracao_id===d.id)){
+      if(!grupos.has(m.marca))grupos.set(m.marca,[]);
+      grupos.get(m.marca).push({codigo:m.codigo,papel:m.papel,consultado:m.codigo_norm===alvo});}
+    return {marca_base:d.marca_base,codigo_base:d.codigo_base,tipo:d.tipo,descricao:d.descricao||"",
+            fonte:d.fonte,grupos:[...grupos].map(([marca,codigos])=>({marca,codigos}))};});
+  return {encontrado:true,codigo,declaracoes};
+}
+carregarBase();
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let ultimo=null;
+const CORES_MARCA={TECFIL:"#0057b8",WEGA:"#e30613",DONALDSON:"#004b8d",FLEETGUARD:"#c8102e",
+MANN:"#f7b500",MAHLE:"#00539f",HENGST:"#0090d4",FRAM:"#f26522",BOSCH:"#e20015",PARKER:"#f2a900",
+UFI:"#005ca9",WIX:"#e31837",BALDWIN:"#d22630",HIFI:"#009444",VOX:"#7a1fa2",SAKURA:"#d81b60",
+JAPANPARTS:"#1565c0",AUTHOMIX:"#00897b",MOTORFIX:"#6a1b9a",FILTRON:"#37474f",KNECHT:"#455a64"};
+function logoMarca(m){const cor=CORES_MARCA[m]||"#26384d";
+  const txt=m==="MANN"?"color:#111":"";
+  return `<span class="logo-marca" style="background:${cor};${txt}"><i></i>${esc(m)}</span>`;}
+async function renderFontes(){const r=await (await fetch("/api/fontes")).json();
+  $("fontes").innerHTML=r.fontes.map(f=>`<div class="item"><div><b style="font-size:17px">${esc(f.fonte)}</b>
+    <small>${f.declaracoes.toLocaleString("pt-BR")} declarações</small></div>
+    <button onclick="removerFonte('${esc(f.fonte)}')" style="padding:11px 18px;border-radius:11px;border:1px solid #5c2b2b;background:#2b1215;color:#ff8a8a;font-weight:800;cursor:pointer">Remover</button></div>`).join("");}
+async function enviarPlanilha(){const arq=$("arquivo").files[0];if(!arq){toast("Escolha a planilha");return}
+  toast("Importando "+arq.name+"…");const fd=new FormData();fd.append("arquivo",arq);
+  const r=await (await fetch("/api/fontes/upload",{method:"POST",body:fd})).json();
+  if(r.erro){toast(r.erro);return}
+  toast(r.fonte+" adicionada: "+r.declaracoes.toLocaleString("pt-BR")+" declarações ✓");
+  renderFontes();atualizarStats();}
+async function removerFonte(fonte){if(!confirm("Remover "+fonte+" da base?"))return;
+  const r=await (await fetch("/api/fontes/remover",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({fonte})})).json();
+  toast(r.erro||"Planilha removida ✓");renderFontes();atualizarStats();}
+function atualizarStats(){atualizarStats();}
+function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";setTimeout(()=>e.style.display="none",2200)}
+function aba(nome){["resultado","favoritos","historico","planilhas"].forEach(n=>{
+  $("painel-"+n).hidden=n!==nome;$("aba-"+n).classList.toggle("on",n===nome)});
+  if(nome==="favoritos")renderLista("favoritos"); if(nome==="historico")renderLista("historico"); if(nome==="planilhas")renderFontes();}
+function guardar(chave,item){let l=JSON.parse(localStorage.getItem(chave)||"[]");
+  l=[item,...l.filter(x=>x.codigo!==item.codigo)].slice(0,40);localStorage.setItem(chave,JSON.stringify(l));}
+function renderLista(chave){const l=JSON.parse(localStorage.getItem(chave)||"[]");
+  $("lista-"+chave).innerHTML=l.length?l.map(x=>`<div class="item" onclick="ir('${esc(x.codigo)}')">
+    <div><b>${esc(x.codigo)}</b><small>${esc(x.resumo||"")}</small></div><span>›</span></div>`).join("")
+    :`<div class="vazio">Nada aqui ainda.</div>`;}
+function ir(codigo){$("q").value=codigo;aba("resultado");buscar();window.scrollTo({top:0,behavior:"smooth"})}
+async function buscar(){
+  const codigo=$("q").value.trim(); if(!codigo)return;
+  $("painel-resultado").innerHTML='<div class="vazio">Buscando…</div>';
+  const r=await (await fetch("/api/buscar?codigo="+encodeURIComponent(codigo))).json();
+  ultimo=r;
+  if(!r.encontrado){
+    $("painel-resultado").innerHTML=`<div class="card vazio">🤔<br><b>${esc(codigo.toUpperCase())} ainda não está na base</b><br>
+      Não vamos inventar um similar. Peça a investigação que a gente confere nos catálogos dos fabricantes.
+      ${r.sugestoes.length?`<div class="atalhos" style="justify-content:center">${r.sugestoes.map(s=>
+        `<button onclick="ir('${esc(s.codigo)}')">${esc(s.marca)} ${esc(s.codigo)}</button>`).join("")}</div>`:""}
+      <div class="acoes"><button class="verde" onclick="pesquisarIA('${esc(codigo.toUpperCase())}')">🤖 IA: pesquisar na internet</button></div>
+      <div id="ia-resultado" style="text-align:left"></div>
+      <form class="pedido" onsubmit="pedir(event)">
+        <input name="marca" placeholder="Marca do filtro (se souber)">
+        <input name="vendedor" placeholder="Seu nome / loja">
+        <textarea name="observacao" placeholder="Aplicação, veículo, foto do código…"></textarea>
+        <button class="verde" style="padding:16px;font-size:17px;font-weight:800;border:0;border-radius:14px;background:var(--acc);cursor:pointer">Pedir investigação</button>
+      </form></div>`;
+    return;
+  }
+  // Consolida todas as declarações num resultado só, compacto:
+  // marcas da loja primeiro, o resto atrás de "ver todas as marcas".
+  const PRIOR=["TECFIL","WEGA","MAHLE","MANN","HENGST","FLEETGUARD","DONALDSON","FRAM","BOSCH","PARKER","UFI","WIX","BALDWIN","HIFI"];
+  const mapa=new Map();
+  for(const d of r.declaracoes) for(const g of d.grupos){
+    if(!mapa.has(g.marca)) mapa.set(g.marca,new Map());
+    for(const c of g.codigos) if(!mapa.get(g.marca).has(c.codigo)) mapa.get(g.marca).set(c.codigo,c);
+  }
+  const grupos=[...mapa.entries()].map(([marca,cods])=>({marca,codigos:[...cods.values()]}))
+    .sort((a,b)=>((PRIOR.indexOf(a.marca)+1||99)-(PRIOR.indexOf(b.marca)+1||99))||a.marca.localeCompare(b.marca));
+  const d0=r.declaracoes[0];
+  const resumo=grupos.slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ");
+  guardar("historico",{codigo:codigo.toUpperCase(),resumo});
+  const grupoHtml=g=>`<div class="grupo">${logoMarca(g.marca)}<div>
+    ${g.codigos.map(c=>`<span class="chip ${c.consultado?"eu":""}" onclick="copiar('${esc(c.codigo)}')">${esc(c.codigo)}
+      ${c.papel&&c.papel!=="concorrente"&&c.papel!=="base"?`<small>${esc(c.papel)}</small>`:""}</span>`).join("")}</div></div>`;
+  const principais=grupos.slice(0,10), resto=grupos.slice(10);
+  $("painel-resultado").innerHTML=`
+   <article class="card">
+    <div class="topo"><span class="marca">${esc(d0.marca_base)}</span><span class="codigo">${esc(d0.codigo_base)}</span>
+      ${d0.tipo&&d0.tipo!=="OUTROS"?`<span class="selo tipo">${esc(d0.tipo)}</span>`:""}
+      <span class="selo">✓ confirmado em catálogo</span>
+      <span class="selo tipo">${grupos.length} marcas · ${grupos.reduce((n,g)=>n+g.codigos.length,0)} códigos</span></div>
+    <div class="fonte">Fontes: ${[...new Set(r.declaracoes.map(d=>d.fonte))].map(esc).join(" · ")} — confira medidas e rosca antes de instalar.</div>
+    ${d0.descricao?`<div class="desc">${esc(d0.descricao.slice(0,300))}</div>`:""}
+    <div class="grupos">${principais.map(grupoHtml).join("")}</div>
+    ${resto.length?`<div id="resto-marcas" class="grupos" hidden>${resto.map(grupoHtml).join("")}</div>
+      <div class="acoes"><button onclick="const e=document.getElementById('resto-marcas');e.hidden=!e.hidden;this.textContent=e.hidden?'Ver todas as ${grupos.length} marcas':'Mostrar só as principais'">Ver todas as ${grupos.length} marcas</button></div>`:""}
+    <div class="acoes">
+      <button class="verde" onclick="compartilhar()">Compartilhar no WhatsApp</button>
+      <button onclick="favoritar()">★ Favoritar</button>
+      <button onclick="copiarTudo()">Copiar similares</button>
+      <button onclick="pesquisarIA('${esc(codigo.toUpperCase())}')">🤖 IA: buscar mais na internet</button></div>
+    <div id="ia-resultado"></div>
+   </article>`;
+  ultimo.grupos=grupos;
+}
+async function pesquisarIA(codigo){
+  const alvo=$("ia-resultado"); alvo.innerHTML='<div class="vazio">🤖 Pesquisando na internet…</div>';
+  const r=await (await fetch("/api/internet?codigo="+encodeURIComponent(codigo))).json();
+  const buscas=[["Google","https://www.google.com/search?q="],["Bing","https://www.bing.com/search?q="],
+    ["Catálogo Tecfil","https://www.google.com/search?q=site:tecfil.com.br+"],
+    ["Catálogo Wega","https://www.google.com/search?q=site:wegamotors.com+"],
+    ["Catálogo Mann","https://www.google.com/search?q=site:mann-filter.com+"]];
+  const links=`<div class="atalhos">${buscas.map(([n,u])=>
+    `<button onclick="window.open('${u}${encodeURIComponent('"'+codigo+'" filtro equivalente')}','_blank')">${n} ↗</button>`).join("")}</div>`;
+  if(r.erro||!r.resultados.length){
+    alvo.innerHTML=`<div class="card" style="margin-top:14px"><b>🤖 IA investigadora</b>
+      <p style="color:var(--mut);margin:8px 0">Não achei resultado direto citando ${esc(codigo)} agora.
+      Abra a busca nos catálogos:</p>${links}</div>`;return;}
+  alvo.innerHTML=`<div class="card" style="margin-top:14px">
+    <div class="topo"><b style="font-size:19px">🤖 IA investigadora — o que a internet diz</b>
+    <span class="selo" style="background:#2b210d;color:var(--warn);border-color:#5c4712">não confirmado · confira a fonte</span></div>
+    ${r.candidatos.length?`<div class="grupos">${r.candidatos.map(g=>`<div class="grupo">${logoMarca(g.marca)}<div>
+      ${g.codigos.map(c=>`<span class="chip" onclick="ir('${esc(c)}')">${esc(c)}</span>`).join("")}</div></div>`).join("")}</div>`:""}
+    <div class="lista" style="margin-top:14px">${r.resultados.map(x=>`
+      <div class="item" onclick="window.open('${esc(x.link)}','_blank')"><div><b style="font-size:16px">${esc(x.titulo)}</b>
+      <small>${esc(x.trecho.slice(0,220))}</small><small style="color:var(--acc)">${esc(x.link.slice(0,80))}</small></div><span>↗</span></div>`).join("")}</div>
+    ${links}</div>`;
+}
+async function pedir(ev){ev.preventDefault();const f=new FormData(ev.target);
+  await fetch("/api/pedido",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({codigo:$("q").value.trim().toUpperCase(),marca:f.get("marca"),
+      vendedor:f.get("vendedor"),observacao:f.get("observacao")})});
+  toast("Pedido registrado ✓");ev.target.reset();}
+function copiar(c){navigator.clipboard?.writeText(c);toast(c+" copiado ✓")}
+function textoSimilares(){if(!ultimo?.encontrado)return"";
+  return `Filtro ${ultimo.codigo.toUpperCase()} — similares:\n`+
+    (ultimo.grupos||ultimo.declaracoes[0].grupos).slice(0,12).map(g=>`${g.marca}: ${g.codigos.map(c=>c.codigo).join(", ")}`).join("\n")+
+    `\n(FiltroSmart — confira medidas/rosca)`;}
+function copiarTudo(){navigator.clipboard?.writeText(textoSimilares());toast("Similares copiados ✓")}
+function compartilhar(){window.open("https://wa.me/?text="+encodeURIComponent(textoSimilares()),"_blank")}
+function favoritar(){if(!ultimo?.encontrado)return;
+  guardar("favoritos",{codigo:ultimo.codigo.toUpperCase(),
+    resumo:(ultimo.grupos||ultimo.declaracoes[0].grupos).slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ")});
+  toast("Favoritado ★");}
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter")buscar()});
+["PSL962","ARS9840","PSA685","WO480","P554685"].forEach(c=>{
+  const b=document.createElement("button");b.textContent=c;b.onclick=()=>ir(c);$("atalhos").appendChild(b);});
+atualizarStats();
+</script>
+</body>
+</html>

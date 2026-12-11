@@ -1,0 +1,9 @@
+FiltroSmart Online - abre no navegador de qualquer lugar, sem marca da empresa
+
+- Nome Grupo SF / So Filtros removido da tela, titulo e compartilhamento.
+- Versao online estatica: base completa compactada (~1 MB) carrega no
+  navegador e a busca roda local; publica gratis na Vercel/Netlify e abre
+  em tablet/celular/PC de onde estiver, sem PC ligado na loja.
+- Mesma tela: resultado compacto, logos das marcas, IA investigadora com
+  atalhos Google/Bing/catalogos, favoritos/historico, aba Planilhas
+  listando as fontes (atualizacao da base via novo deploy).
