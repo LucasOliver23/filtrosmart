@@ -52,14 +52,18 @@
         padding:6px 10px;margin:0 5px 6px 0;font-size:16px;font-weight:800;cursor:pointer}
   .chip:hover{border-color:var(--acc)} .chip.eu{border-color:var(--acc);color:var(--acc)}
   .chip small{display:block;font-size:10px;color:var(--warn);font-weight:700;text-transform:uppercase}
-  .item-codigo{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:8px}
-  .item-codigo .chip{margin:0;min-height:44px;display:inline-flex;flex-direction:column;justify-content:center;
-        max-width:100%;overflow-wrap:anywhere;text-align:left}
-  .mini{min-height:44px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);
-        background:#0a111c;color:var(--mut);font-size:13px;font-weight:700;cursor:pointer}
-  .mini:hover{color:var(--acc);border-color:var(--acc)}
-  .mini:disabled{opacity:.45;cursor:not-allowed}
-  .mini.naobate:hover{color:var(--warn);border-color:var(--warn)}
+  .chip{min-height:44px}
+  .confirmacao{background:#0a111c;border:1px solid var(--line);border-radius:15px;
+        padding:16px;margin-top:14px}
+  .confirmacao h3{font-size:18px;margin-bottom:5px}
+  .confirmacao p{color:var(--mut);font-size:14px;line-height:1.5}
+  .confirmacao select{width:100%;min-height:54px;margin-top:12px;padding:13px 14px;
+        border-radius:12px;border:2px solid var(--line);background:var(--panel2);
+        color:var(--txt);font-size:17px;font-weight:700;max-width:100%}
+  .confirmacao select:focus{border-color:var(--acc);outline:none}
+  .confirmacao .acoes{margin-top:12px}
+  .confirmacao .acoes button:disabled{opacity:.45;cursor:not-allowed}
+  .confirmacao .dica{margin-top:10px;font-size:13px}
   .contador{color:var(--mut);font-size:14px;margin-top:14px}
   .contador b{color:var(--acc)}
   .acoes{display:flex;gap:11px;margin-top:18px;flex-wrap:wrap}
@@ -296,6 +300,8 @@ carregarBase();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let ultimo=null;
+let resultadoAtual=null;   // {codigo, org, d0, fontes, expandido, selecionado}
+let itensConfirmacaoAtual=[];
 const CORES_MARCA={TECFIL:"#0057b8",WEGA:"#e30613",DONALDSON:"#004b8d",FLEETGUARD:"#c8102e",
 MANN:"#f7b500",MAHLE:"#00539f",HENGST:"#0090d4",FRAM:"#f26522",BOSCH:"#e20015",PARKER:"#f2a900",
 UFI:"#005ca9",WIX:"#e31837",BALDWIN:"#d22630",HIFI:"#009444",VOX:"#7a1fa2",SAKURA:"#d81b60",
@@ -385,48 +391,72 @@ async function buscar(){
       </form></div>`;
     return;
   }
-  // Consolida todas as declarações num resultado só: primeiro as marcas
-  // principais (ordem do dono), o resto atrás de "Mostrar todos" — incluindo
-  // OEM/original e demais marcas. Nada fica escondido de vez.
+  // Consolida todas as declarações num resultado só. Estado inicial de
+  // TODA busca: recolhido — somente marcas principais são renderizadas;
+  // demais similares/OEM nem entram no DOM até clicar "Mostrar todos".
   const FM=window.FiltroSmartMarcas;
   const brutos=[];
   for(const d of r.declaracoes) for(const g of d.grupos) brutos.push(g);
   const org=FM.organizarGrupos(brutos);
   const grupos=[...org.principais,...org.resto];
-  const d0=r.declaracoes[0];
   const resumo=grupos.slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ");
   guardar("historico",{codigo:codigo.toUpperCase(),resumo});
-  const itemHtml=(g,c)=>{
-    const oficial=FM.linkOficial(g.marca,c.codigo);
-    return `<div class="item-codigo">
-      <button type="button" class="chip ${c.consultado?"eu":""}" onclick="copiar('${esc(c.codigo)}')"
-        title="Copiar código">${esc(c.codigo)}${c.papel&&c.papel!=="concorrente"&&c.papel!=="base"?`<small>${esc(c.papel)}</small>`:""}</button>
-      ${oficial
-        ? `<button type="button" class="mini" onclick="confirmarOficial('${esc(g.marca)}','${esc(c.codigo)}')"
-             title="Abrir o catálogo oficial da ${esc(oficial.marca)} para conferir se este código bate com o pesquisado">Confirmar no site oficial ↗</button>`
-        : `<button type="button" class="mini" disabled title="Site oficial desta marca ainda não cadastrado">Site oficial pendente</button>`}
-      <button type="button" class="mini naobate" onclick="naoBate('${esc(g.marca)}','${esc(c.codigo)}')"
-        title="Avisar o dono que este código pode não bater com o pesquisado">⚠ O código não bate</button>
-    </div>`;};
-  const grupoHtml=g=>`<div class="grupo">${logoMarca(g.marca.toUpperCase())}<div>
-    ${g.codigos.map(c=>itemHtml(g,c)).join("")}</div></div>`;
+  resultadoAtual={codigo,org,d0:r.declaracoes[0],
+    fontes:[...new Set(r.declaracoes.map(d=>d.fonte))],
+    expandido:false,selecionado:null};
+  ultimo.grupos=grupos;
+  renderResultado();
+}
+function grupoHtml(g){
+  return `<div class="grupo">${logoMarca(g.marca.toUpperCase())}<div>${
+    g.codigos.map(c=>`<button type="button" class="chip ${c.consultado?"eu":""}"
+      onclick="copiar('${esc(c.codigo)}')" title="Copiar código">${esc(c.codigo)}${
+      c.papel&&c.papel!=="concorrente"&&c.papel!=="base"?`<small>${esc(c.papel)}</small>`:""}</button>`).join("")
+  }</div></div>`;
+}
+function renderResultado(){
+  if(!resultadoAtual) return;
+  const FM=window.FiltroSmartMarcas;
+  const {codigo,org,d0,fontes,expandido}=resultadoAtual;
   const semPrincipal=!org.principais.length;
-  const visiveis=semPrincipal?grupos:org.principais;
+  // Recolhido: resto NÃO é renderizado (nem escondido no DOM).
+  const visiveis=FM.gruposVisiveis(org,expandido);
+  itensConfirmacaoAtual=FM.itensConfirmacao(org,expandido);
+  if(!itensConfirmacaoAtual.some(i=>i.marca+"|"+i.codigo===resultadoAtual.selecionado))
+    resultadoAtual.selecionado=itensConfirmacaoAtual.length
+      ? itensConfirmacaoAtual[0].marca+"|"+itensConfirmacaoAtual[0].codigo : null;
+  const opcoes=itensConfirmacaoAtual.map(i=>{
+    const chave=i.marca+"|"+i.codigo;
+    return `<option value="${esc(chave)}"${chave===resultadoAtual.selecionado?" selected":""}>${esc(i.marca)} — ${esc(i.codigo)}</option>`;
+  }).join("");
   $("painel-resultado").innerHTML=`
    <article class="card">
     <div class="topo"><span class="marca">${esc(d0.marca_base)}</span><span class="codigo">${esc(d0.codigo_base)}</span>
       ${d0.tipo&&d0.tipo!=="OUTROS"?`<span class="selo tipo">${esc(d0.tipo)}</span>`:""}
       <span class="selo">✓ confirmado em catálogo</span>
       <span class="selo tipo">${org.totalMarcas} marcas · ${org.totalCodigos} códigos</span></div>
-    <div class="fonte">Fontes: ${[...new Set(r.declaracoes.map(d=>d.fonte))].map(esc).join(" · ")} — confira medidas e rosca antes de instalar.</div>
+    <div class="fonte">Fontes: ${fontes.map(esc).join(" · ")} — confira medidas e rosca antes de instalar.</div>
     ${d0.descricao?`<div class="desc">${esc(d0.descricao.slice(0,300))}</div>`:""}
     <p class="contador">${semPrincipal
       ? `Nenhuma marca principal neste grupo — mostrando <b>todos os ${org.totalCodigos} códigos</b>.`
-      : `Mostrando <b>${org.principaisCodigos} códigos das marcas principais</b> de ${org.totalCodigos} no total.`}
-      Em dúvida num item? Toque em “Confirmar no site oficial” para conferir no catálogo da marca.</p>
+      : expandido
+        ? `Mostrando <b>todos os ${org.totalCodigos} códigos</b> (${org.principaisCodigos} das marcas principais).`
+        : `Mostrando só <b>${org.principaisCodigos} códigos das marcas principais</b> de ${org.totalCodigos} no total. Os demais similares ficam ocultos até você tocar em Mostrar todos.`}</p>
+    ${!semPrincipal&&org.resto.length?`<div class="acoes"><button id="btn-todos" onclick="alternarTodos()">${
+      expandido?"Mostrar só marcas principais":"Mostrar todos ("+org.totalCodigos+" códigos)"}</button></div>`:""}
+    <section class="confirmacao" aria-label="Confirmar no catálogo oficial">
+      <h3>Confirmar no catálogo oficial</h3>
+      <p>Em dúvida se um código bate com o pesquisado? Escolha a marca e o código aqui
+      e abra o catálogo oficial da marca para conferir. Não é confirmação automática:
+      quem confere é você, no site oficial.</p>
+      <select id="sel-confirmar" aria-label="Marca e código para confirmar" onchange="atualizarConfirmacao()">${opcoes}</select>
+      <div class="acoes">
+        <button type="button" id="btn-catalogo-oficial" class="verde" onclick="confirmarOficialSelecionado()">Abrir catálogo oficial ↗</button>
+        <button type="button" id="btn-nao-bate" onclick="naoBateSelecionado()">⚠ O código não bate</button>
+      </div>
+      <p class="dica" id="dica-confirmar"></p>
+    </section>
     <div class="grupos">${visiveis.map(grupoHtml).join("")}</div>
-    ${!semPrincipal&&org.resto.length?`<div id="resto-marcas" class="grupos" hidden>${org.resto.map(grupoHtml).join("")}</div>
-      <div class="acoes"><button id="btn-todos" data-total="${org.totalCodigos}" onclick="alternarTodos()">Mostrar todos (${org.totalCodigos} códigos)</button></div>`:""}
     <div class="acoes">
       <button class="verde" onclick="compartilhar()">Compartilhar no WhatsApp</button>
       <button onclick="favoritar()">★ Favoritar</button>
@@ -434,25 +464,44 @@ async function buscar(){
       <button onclick="pesquisarIA('${esc(codigo.toUpperCase())}')">🤖 IA: buscar mais na internet</button></div>
     <div id="ia-resultado"></div>
    </article>`;
-  ultimo.grupos=grupos;
+  atualizarConfirmacao();
+}
+function itemSelecionado(){
+  const sel=$("sel-confirmar");
+  const chave=sel?sel.value:resultadoAtual?.selecionado;
+  return itensConfirmacaoAtual.find(i=>i.marca+"|"+i.codigo===chave)||itensConfirmacaoAtual[0]||null;
+}
+function atualizarConfirmacao(){
+  const item=itemSelecionado(), btn=$("btn-catalogo-oficial"), dica=$("dica-confirmar");
+  if(!item||!btn||!dica) return;
+  if(resultadoAtual) resultadoAtual.selecionado=item.marca+"|"+item.codigo;
+  const oficial=window.FiltroSmartMarcas.linkOficial(item.marca,item.codigo);
+  btn.disabled=!oficial;
+  dica.textContent=oficial
+    ? (oficial.busca
+        ? "Abre a busca oficial da "+oficial.marca+" já com "+item.codigo+"."
+        : "Abre o catálogo oficial da "+oficial.marca+"; "+item.codigo+" é copiado para colar na busca de lá.")
+    : "Site oficial da "+item.marca+" ainda não cadastrado — aguardando o link do dono. O aviso “o código não bate” continua valendo.";
 }
 function alternarTodos(){
-  const e=document.getElementById("resto-marcas"), b=document.getElementById("btn-todos");
-  if(!e||!b) return;
-  e.hidden=!e.hidden;
-  b.textContent=e.hidden?"Mostrar todos ("+b.dataset.total+" códigos)":"Mostrar só marcas principais";
+  if(!resultadoAtual) return;
+  resultadoAtual.expandido=!resultadoAtual.expandido;
+  renderResultado();
 }
-function confirmarOficial(marca,codigo){
-  const oficial=window.FiltroSmartMarcas.linkOficial(marca,codigo);
-  if(!oficial){toast("Site oficial da "+marca+" ainda não cadastrado");return}
+function confirmarOficialSelecionado(){
+  const item=itemSelecionado(); if(!item) return;
+  const oficial=window.FiltroSmartMarcas.linkOficial(item.marca,item.codigo);
+  if(!oficial){toast("Site oficial da "+item.marca+" ainda não cadastrado");return}
   // Sem busca direta no catálogo: copia o código para colar na busca de lá.
-  if(!oficial.busca) navigator.clipboard?.writeText(codigo);
+  if(!oficial.busca) navigator.clipboard?.writeText(item.codigo);
   toast(oficial.busca
     ? "Abrindo o catálogo oficial da "+oficial.marca+" — confira se bate com o pesquisado"
-    : codigo+" copiado — cole na busca do catálogo oficial da "+oficial.marca);
+    : item.codigo+" copiado — cole na busca do catálogo oficial da "+oficial.marca);
   window.open(oficial.url,"_blank","noopener");
 }
-async function naoBate(marca,codigo){
+async function naoBateSelecionado(){
+  const item=itemSelecionado(); if(!item) return;
+  const {marca,codigo}=item;
   const pesquisado=(ultimo?.codigo||$("q").value||"").toUpperCase();
   if(!confirm("Avisar que "+marca+" "+codigo+" pode não bater com "+pesquisado+"?\nO dono vai revisar na planilha.")) return;
   const aviso="[NÃO BATE] Pesquisado: "+pesquisado+" · Similar flagado: "+marca+" "+codigo+

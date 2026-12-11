@@ -151,6 +151,27 @@
     };
   }
 
+  // Grupos que devem ser RENDERIZADOS na tela.
+  // Recolhido (estado inicial de toda busca): somente marcas principais —
+  // os demais similares/OEM nem entram no DOM. Expandido: principais +
+  // resto. Grupo sem marca principal: mostra todos (com aviso na tela).
+  function gruposVisiveis(org, expandido) {
+    if (!org || !org.principais || !org.principais.length) return (org && org.resto) || [];
+    return expandido ? org.principais.concat(org.resto) : org.principais.slice();
+  }
+
+  // Itens do seletor único "Confirmar no catálogo oficial": marca + código
+  // de tudo que está visível (principais no recolhido; todos no expandido).
+  function itensConfirmacao(org, expandido) {
+    var itens = [];
+    gruposVisiveis(org, expandido).forEach(function (g) {
+      (g.codigos || []).forEach(function (c) {
+        itens.push({ marca: g.marca, codigo: c.codigo });
+      });
+    });
+    return itens;
+  }
+
   // Link oficial para conferir um item. Retorna null se a marca não tem
   // catálogo oficial verificado cadastrado.
   function linkOficial(marca, codigo) {
@@ -172,6 +193,8 @@
     marcaPrincipal: marcaPrincipal,
     prioridade: prioridade,
     organizarGrupos: organizarGrupos,
+    gruposVisiveis: gruposVisiveis,
+    itensConfirmacao: itensConfirmacao,
     linkOficial: linkOficial
   };
   global.FiltroSmartMarcas = api;
