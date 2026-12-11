@@ -94,19 +94,30 @@
     <button id="aba-resultado" class="on" onclick="aba('resultado')">Similares</button>
     <button id="aba-favoritos" onclick="aba('favoritos')">Favoritos</button>
     <button id="aba-historico" onclick="aba('historico')">Histórico</button>
-    <button id="aba-planilhas" onclick="aba('planilhas')">📁 Planilhas</button>
+    <button id="aba-planilhas" onclick="aba('planilhas')">🔒 Dono</button>
   </nav>
 
   <section id="painel-resultado"><div class="vazio">👆<br><b>Digite um código para começar</b><br>Vale código Tecfil, Wega, Mahle, Mann, Fleetguard, Donaldson, OEM…</div></section>
   <section id="painel-favoritos" hidden><div class="lista" id="lista-favoritos"></div></section>
   <section id="painel-historico" hidden><div class="lista" id="lista-historico"></div></section>
   <section id="painel-planilhas" hidden>
-    <div class="card">
+    <div class="card" id="admin-login">
+      <h3 style="font-size:21px;margin-bottom:6px">🔒 Área do dono</h3>
+      <p style="color:var(--mut);margin-bottom:16px">As planilhas e o banco de dados ficam só com você.
+      Quem usa nos tablets só pesquisa — não vê nem altera a base.</p>
+      <div class="busca" style="flex-direction:column">
+        <input type="email" id="admin-email" placeholder="Seu e-mail" style="text-transform:none;font-size:17px">
+        <input type="password" id="admin-senha" placeholder="Sua senha" style="text-transform:none;font-size:17px">
+        <button onclick="entrarAdmin()">Entrar</button>
+      </div>
+    </div>
+    <div class="card" id="admin-area" hidden>
       <h3 style="font-size:21px;margin-bottom:6px">Planilhas da base</h3>
       <p style="color:var(--mut);margin-bottom:16px">Envie uma planilha nova para somar à base (mesmo nome substitui a anterior) ou remova uma que não usa mais. Vale Hifi, Tecfil, Mahle, Hengst, Wega, Fleetguard, Donaldson…</p>
       <div class="busca"><input type="file" id="arquivo" accept=".xlsx,.xlsm" style="font-size:16px;text-transform:none;padding:15px">
       <button onclick="enviarPlanilha()">Adicionar</button></div>
       <div id="fontes" class="lista" style="margin-top:18px"></div>
+      <div class="acoes"><button onclick="sairAdmin()">Sair da área do dono</button></div>
     </div>
   </section>
 </main>
@@ -158,10 +169,30 @@ window.fetch=async(url,opts)=>{
     return json(buscarLocal(params.get("codigo")||""));
   }
   if(u.startsWith("/api/stats")) return json({codigos:INDICE.size,marcas:BASE.marcas.length,declaracoes:BASE.decl.length});
-  if(u.startsWith("/api/fontes/upload")) return json({erro:"Na versão online, planilha nova entra numa atualização da base — me manda que eu gero a nova base."});
-  if(u.startsWith("/api/fontes/remover")) return json({erro:"Na versão online, remover planilha é numa atualização da base."});
-  if(u.startsWith("/api/fontes")){const cont={};BASE.decl.forEach(d=>cont[BASE.fontes[d[4]]]=(cont[BASE.fontes[d[4]]]||0)+1);
-    return json({fontes:Object.entries(cont).map(([fonte,declaracoes])=>({fonte,declaracoes}))});}
+  const cfg=window.FILTROSMART_SUPABASE||{};
+  const sessao=JSON.parse(localStorage.getItem("fs-admin")||"null");
+  if(u.startsWith("/api/fontes/upload")){
+    if(!cfg.url||!sessao) return json({erro:"Entre na área do dono para enviar planilha"});
+    try{ return json(await enviarPlanilhaNuvem(opts.body.get("arquivo"),cfg,sessao)); }
+    catch(e){ return json({erro:"Não consegui importar: "+e.message}); }
+  }
+  if(u.startsWith("/api/fontes/remover")){
+    if(!cfg.url||!sessao) return json({erro:"Entre na área do dono para remover"});
+    const fonte=JSON.parse(opts.body).fonte;
+    const r=await fetchOriginal(`${cfg.url}/rest/v1/declaracoes?fonte=eq.${encodeURIComponent(fonte)}`,
+      {method:"DELETE",headers:{apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token}});
+    return json(r.ok?{ok:true}:{erro:"Não consegui remover (sessão expirada? entre de novo)"});
+  }
+  if(u.startsWith("/api/fontes")){
+    if(cfg.url&&sessao){
+      const rows=await (await fetchOriginal(`${cfg.url}/rest/v1/declaracoes?select=fonte&limit=100000`,
+        {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token}})).json();
+      const cont={};rows.forEach(d=>cont[d.fonte]=(cont[d.fonte]||0)+1);
+      return json({fontes:Object.entries(cont).map(([fonte,declaracoes])=>({fonte,declaracoes}))});
+    }
+    const cont={};BASE.decl.forEach(d=>cont[BASE.fontes[d[4]]]=(cont[BASE.fontes[d[4]]]||0)+1);
+    return json({fontes:Object.entries(cont).map(([fonte,declaracoes])=>({fonte,declaracoes}))});
+  }
   if(u.startsWith("/api/internet")) return json({resultados:[],candidatos:[]});
   if(u.startsWith("/api/pedido")){const lista=JSON.parse(localStorage.getItem("pedidos")||"[]");
     lista.push(JSON.parse(opts.body));localStorage.setItem("pedidos",JSON.stringify(lista));
@@ -183,6 +214,35 @@ async function buscarNuvem(codigo,cfg){
             fonte:d.fonte,grupos:[...grupos].map(([marca,codigos])=>({marca,codigos}))};});
   return {encontrado:true,codigo,declaracoes};
 }
+async function enviarPlanilhaNuvem(arquivo,cfg,sessao){
+  if(!window.XLSX) await new Promise((ok,err)=>{const sc=document.createElement("script");
+    sc.src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+    sc.onload=ok;sc.onerror=err;document.head.appendChild(sc);});
+  const wb=XLSX.read(await arquivo.arrayBuffer());
+  const linhas=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
+  const cab=linhas[0].map(c=>String(c).toUpperCase().trim());
+  const MARCAS=["TECFIL","WEGA","MAHLE","MANN","HENGST","FLEETGUARD","DONALDSON","FRAM","BOSCH","PARKER","UFI","WIX","BALDWIN","HIFI","VOX","SAKURA","OEM"];
+  const colunas=cab.map((c,i)=>({i,marca:MARCAS.find(m=>c.includes(m))})).filter(x=>x.marca);
+  if(colunas.length<2) throw new Error("não reconheci as marcas no cabeçalho da planilha");
+  const base=colunas[0];
+  const h={apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token,"Content-Type":"application/json"};
+  await fetchOriginal(`${cfg.url}/rest/v1/declaracoes?fonte=eq.${encodeURIComponent(arquivo.name)}`,{method:"DELETE",headers:h});
+  let proximo=Date.now()%1000000000, declaracoes=[], membros=[];
+  for(const linha of linhas.slice(1)){
+    const codigoBase=String(linha[base.i]||"").trim(); if(!codigoBase) continue;
+    const id=proximo++;
+    declaracoes.push({id,marca_base:base.marca,codigo_base:codigoBase,codigo_norm:normJs(codigoBase),
+      tipo:"OUTROS",descricao:"",fonte:arquivo.name});
+    for(const col of colunas){const cod=String(linha[col.i]||"").trim(); if(!cod) continue;
+      membros.push({declaracao_id:id,marca:col.marca,codigo:cod,codigo_norm:normJs(cod),
+        papel:col.i===base.i?"base":(col.marca==="OEM"?"OEM":"concorrente")});}
+  }
+  for(let i=0;i<declaracoes.length;i+=500)
+    await fetchOriginal(`${cfg.url}/rest/v1/declaracoes`,{method:"POST",headers:h,body:JSON.stringify(declaracoes.slice(i,i+500))});
+  for(let i=0;i<membros.length;i+=1000)
+    await fetchOriginal(`${cfg.url}/rest/v1/membros`,{method:"POST",headers:h,body:JSON.stringify(membros.slice(i,i+1000))});
+  return {ok:true,fonte:arquivo.name,declaracoes:declaracoes.length};
+}
 carregarBase();
 </script>
 <script>
@@ -196,7 +256,24 @@ JAPANPARTS:"#1565c0",AUTHOMIX:"#00897b",MOTORFIX:"#6a1b9a",FILTRON:"#37474f",KNE
 function logoMarca(m){const cor=CORES_MARCA[m]||"#26384d";
   const txt=m==="MANN"?"color:#111":"";
   return `<span class="logo-marca" style="background:${cor};${txt}"><i></i>${esc(m)}</span>`;}
-async function renderFontes(){const r=await (await fetch("/api/fontes")).json();
+function sessaoAdmin(){try{return JSON.parse(localStorage.getItem("fs-admin")||"null")}catch(e){return null}}
+async function entrarAdmin(){
+  const cfg=window.FILTROSMART_SUPABASE||{};
+  if(!cfg.url||!cfg.anonKey){toast("Falta ligar o banco na nuvem (config.js)");return}
+  const r=await fetch(cfg.url+"/auth/v1/token?grant_type=password",{method:"POST",
+    headers:{apikey:cfg.anonKey,"Content-Type":"application/json"},
+    body:JSON.stringify({email:$("admin-email").value.trim(),password:$("admin-senha").value})});
+  const dados=await r.json();
+  if(!r.ok||!dados.access_token){toast("E-mail ou senha não conferem");return}
+  localStorage.setItem("fs-admin",JSON.stringify({token:dados.access_token,email:dados.user.email}));
+  toast("Bem-vindo ✓");renderFontes();
+}
+function sairAdmin(){localStorage.removeItem("fs-admin");renderFontes();toast("Saiu da área do dono");}
+async function renderFontes(){
+  const logado=!!sessaoAdmin();
+  $("admin-login").hidden=logado; $("admin-area").hidden=!logado;
+  if(!logado) return;
+  const r=await (await fetch("/api/fontes")).json();
   $("fontes").innerHTML=r.fontes.map(f=>`<div class="item"><div><b style="font-size:17px">${esc(f.fonte)}</b>
     <small>${f.declaracoes.toLocaleString("pt-BR")} declarações</small></div>
     <button onclick="removerFonte('${esc(f.fonte)}')" style="padding:11px 18px;border-radius:11px;border:1px solid #5c2b2b;background:#2b1215;color:#ff8a8a;font-weight:800;cursor:pointer">Remover</button></div>`).join("");}
