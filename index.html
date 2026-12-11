@@ -185,9 +185,15 @@ window.fetch=async(url,opts)=>{
   }
   if(u.startsWith("/api/fontes")){
     if(cfg.url&&sessao){
-      const rows=await (await fetchOriginal(`${cfg.url}/rest/v1/declaracoes?select=fonte&limit=100000`,
-        {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token}})).json();
-      const cont={};rows.forEach(d=>cont[d.fonte]=(cont[d.fonte]||0)+1);
+      // Supabase devolve no máximo 1000 linhas por vez: pagina até acabar
+      const cont={};
+      for(let inicio=0;;inicio+=1000){
+        const rows=await (await fetchOriginal(
+          `${cfg.url}/rest/v1/declaracoes?select=fonte&order=id&offset=${inicio}&limit=1000`,
+          {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token}})).json();
+        rows.forEach(d=>cont[d.fonte]=(cont[d.fonte]||0)+1);
+        if(rows.length<1000) break;
+      }
       return json({fontes:Object.entries(cont).map(([fonte,declaracoes])=>({fonte,declaracoes}))});
     }
     const cont={};BASE.decl.forEach(d=>cont[BASE.fontes[d[4]]]=(cont[BASE.fontes[d[4]]]||0)+1);
