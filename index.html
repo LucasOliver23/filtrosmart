@@ -8,6 +8,7 @@
   :root{--bg:#070b12;--panel:#0e1622;--panel2:#13202f;--line:#1e3049;--txt:#eef4fb;
         --mut:#93a7bd;--acc:#22e58a;--acc2:#12b76a;--warn:#ffb020;--radius:18px}
   *{box-sizing:border-box;margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  html,body{max-width:100%;overflow-x:hidden}
   body{background:radial-gradient(1100px 500px at 80% -10%,#10301f 0,var(--bg) 55%);color:var(--txt);min-height:100vh}
   header{display:flex;align-items:center;gap:14px;padding:18px 26px;border-bottom:1px solid var(--line)}
   .logo{width:52px;height:52px;border-radius:15px;background:linear-gradient(145deg,var(--acc),#0a7a4b);
@@ -37,12 +38,12 @@
   .abas button.on{background:var(--panel2);color:var(--acc);border-color:var(--acc)}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin-bottom:16px}
   .topo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  .codigo{font-size:30px;font-weight:900}.marca{color:var(--acc);font-weight:800;font-size:18px}
+  .codigo{font-size:30px;font-weight:900;overflow-wrap:anywhere;min-width:0}.marca{color:var(--acc);font-weight:800;font-size:18px}
   .selo{background:#0d2b1c;color:var(--acc);border:1px solid #175c3a;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:700}
   .selo.tipo{background:#12263d;color:#7cc4ff;border-color:#1e4468}
   .fonte{color:var(--mut);font-size:13px;margin-top:7px}
   .desc{color:var(--mut);font-size:14px;margin-top:9px;line-height:1.5;white-space:pre-line}
-  .grupos{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:10px;margin-top:14px}
+  .grupos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:10px;margin-top:14px}
   .grupo{background:#0a111c;border:1px solid var(--line);border-radius:13px;padding:11px 12px}
   .logo-marca{display:inline-flex;align-items:center;gap:7px;font-weight:900;font-style:italic;letter-spacing:.4px;
         font-size:14px;padding:5px 11px;border-radius:8px;margin-bottom:9px;color:#fff;text-transform:uppercase}
@@ -51,6 +52,16 @@
         padding:6px 10px;margin:0 5px 6px 0;font-size:16px;font-weight:800;cursor:pointer}
   .chip:hover{border-color:var(--acc)} .chip.eu{border-color:var(--acc);color:var(--acc)}
   .chip small{display:block;font-size:10px;color:var(--warn);font-weight:700;text-transform:uppercase}
+  .item-codigo{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:8px}
+  .item-codigo .chip{margin:0;min-height:44px;display:inline-flex;flex-direction:column;justify-content:center;
+        max-width:100%;overflow-wrap:anywhere;text-align:left}
+  .mini{min-height:44px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);
+        background:#0a111c;color:var(--mut);font-size:13px;font-weight:700;cursor:pointer}
+  .mini:hover{color:var(--acc);border-color:var(--acc)}
+  .mini:disabled{opacity:.45;cursor:not-allowed}
+  .mini.naobate:hover{color:var(--warn);border-color:var(--warn)}
+  .contador{color:var(--mut);font-size:14px;margin-top:14px}
+  .contador b{color:var(--acc)}
   .acoes{display:flex;gap:11px;margin-top:18px;flex-wrap:wrap}
   .acoes button{flex:1;min-width:170px;padding:16px;font-size:17px;font-weight:800;border-radius:14px;cursor:pointer;
                 border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
@@ -66,7 +77,21 @@
   .item b{font-size:20px}.item small{color:var(--mut);display:block;margin-top:3px;line-height:1.45}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--acc);color:#04150c;
          font-weight:800;padding:15px 26px;border-radius:999px;display:none;z-index:9;font-size:16px}
-  @media(max-width:760px){.stats{display:none}.busca{flex-direction:column}.busca button{padding:17px}.hero h2{font-size:24px}}
+  @media(max-width:1024px){main{padding:22px 18px 80px}.hero{padding:26px}}
+  @media(max-width:760px){
+    header{padding:14px 16px;flex-wrap:wrap}.stats{display:none}
+    header h1{font-size:23px}.logo{width:44px;height:44px;font-size:22px}
+    main{padding:16px 12px 70px}.hero{padding:20px 16px;border-radius:18px}
+    .hero h2{font-size:23px}.hero p{font-size:15px}
+    .busca{flex-direction:column}.busca button{padding:17px;min-height:52px}
+    .busca input{font-size:20px;padding:16px}
+    .abas{flex-wrap:wrap}.abas button{flex:1 1 42%;padding:14px 8px;font-size:15px;min-height:48px}
+    .card{padding:16px 14px}.codigo{font-size:24px}.marca{font-size:16px}
+    .grupos{grid-template-columns:1fr}
+    .acoes button{min-width:0;flex:1 1 100%;min-height:52px}
+    .item{padding:14px}.toast{width:calc(100vw - 32px);text-align:center}
+    .atalhos button{min-height:44px}
+  }
 </style>
 </head>
 <body>
@@ -117,6 +142,9 @@
       <div class="busca"><input type="file" id="arquivo" accept=".xlsx,.xlsm" style="font-size:16px;text-transform:none;padding:15px">
       <button onclick="enviarPlanilha()">Adicionar</button></div>
       <div id="fontes" class="lista" style="margin-top:18px"></div>
+      <h3 style="font-size:19px;margin:24px 0 6px">⚠ Avisos “o código não bate” e pedidos</h3>
+      <p style="color:var(--mut);margin-bottom:12px">O que os vendedores flagaram para você revisar na planilha.</p>
+      <div id="pedidos" class="lista"></div>
       <div class="acoes"><button onclick="sairAdmin()">Sair da área do dono</button></div>
     </div>
   </section>
@@ -124,6 +152,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
+<script src="marcas-prioritarias.js"></script>
 <script>
 // Versão online: a base inteira (base.json.gz, ~1 MB) carrega no navegador
 // e a busca roda local — abre de qualquer lugar, sem servidor ligado.
@@ -200,9 +229,21 @@ window.fetch=async(url,opts)=>{
     return json({fontes:Object.entries(cont).map(([fonte,declaracoes])=>({fonte,declaracoes}))});
   }
   if(u.startsWith("/api/internet")) return json({resultados:[],candidatos:[]});
-  if(u.startsWith("/api/pedido")){const lista=JSON.parse(localStorage.getItem("pedidos")||"[]");
-    lista.push(JSON.parse(opts.body));localStorage.setItem("pedidos",JSON.stringify(lista));
-    return json({ok:true});}
+  if(u.startsWith("/api/pedido")){
+    const pedido=JSON.parse(opts.body);
+    const lista=JSON.parse(localStorage.getItem("pedidos")||"[]");
+    lista.push(pedido);localStorage.setItem("pedidos",JSON.stringify(lista));
+    const cfgP=window.FILTROSMART_SUPABASE||{};
+    if(cfgP.url&&cfgP.anonKey){
+      try{
+        const r=await fetchOriginal(cfgP.url+"/rest/v1/pedidos",{method:"POST",
+          headers:{apikey:cfgP.anonKey,Authorization:"Bearer "+cfgP.anonKey,"Content-Type":"application/json"},
+          body:JSON.stringify({codigo:pedido.codigo,marca:pedido.marca||null,
+            observacao:pedido.observacao||null,contato:pedido.vendedor||null})});
+        if(r.ok) return json({ok:true,nuvem:true});
+      }catch(e){/* sem nuvem: fica salvo neste aparelho */}
+    }
+    return json({ok:true,nuvem:false});}
   return json({erro:"rota desconhecida"});
 };
 async function buscarNuvem(codigo,cfg){
@@ -258,7 +299,9 @@ let ultimo=null;
 const CORES_MARCA={TECFIL:"#0057b8",WEGA:"#e30613",DONALDSON:"#004b8d",FLEETGUARD:"#c8102e",
 MANN:"#f7b500",MAHLE:"#00539f",HENGST:"#0090d4",FRAM:"#f26522",BOSCH:"#e20015",PARKER:"#f2a900",
 UFI:"#005ca9",WIX:"#e31837",BALDWIN:"#d22630",HIFI:"#009444",VOX:"#7a1fa2",SAKURA:"#d81b60",
-JAPANPARTS:"#1565c0",AUTHOMIX:"#00897b",MOTORFIX:"#6a1b9a",FILTRON:"#37474f",KNECHT:"#455a64"};
+JAPANPARTS:"#1565c0",AUTHOMIX:"#00897b",MOTORFIX:"#6a1b9a",FILTRON:"#37474f",KNECHT:"#455a64",
+UNIFILTER:"#0277bd",AUTOMOTIV:"#00838f","ORIGINAL FILTER":"#283593","TURBO FILTROS":"#ad1457",
+"HIFI FILTER":"#009444","FILTROS BRASIL":"#2e7d32"};
 function logoMarca(m){const cor=CORES_MARCA[m]||"#26384d";
   const txt=m==="MANN"?"color:#111":"";
   return `<span class="logo-marca" style="background:${cor};${txt}"><i></i>${esc(m)}</span>`;}
@@ -282,7 +325,21 @@ async function renderFontes(){
   const r=await (await fetch("/api/fontes")).json();
   $("fontes").innerHTML=r.fontes.map(f=>`<div class="item"><div><b style="font-size:17px">${esc(f.fonte)}</b>
     <small>${f.declaracoes.toLocaleString("pt-BR")} declarações</small></div>
-    <button onclick="removerFonte('${esc(f.fonte)}')" style="padding:11px 18px;border-radius:11px;border:1px solid #5c2b2b;background:#2b1215;color:#ff8a8a;font-weight:800;cursor:pointer">Remover</button></div>`).join("");}
+    <button onclick="removerFonte('${esc(f.fonte)}')" style="padding:11px 18px;border-radius:11px;border:1px solid #5c2b2b;background:#2b1215;color:#ff8a8a;font-weight:800;cursor:pointer">Remover</button></div>`).join("");
+  renderPedidos();}
+async function renderPedidos(){
+  const cfg=window.FILTROSMART_SUPABASE||{}, sessao=sessaoAdmin();
+  if(!cfg.url||!sessao){$("pedidos").innerHTML='<div class="vazio">Entre para ver os avisos.</div>';return}
+  try{
+    const rows=await (await fetch(cfg.url+"/rest/v1/pedidos?select=*&order=criado_em.desc&limit=50",
+      {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token}})).json();
+    $("pedidos").innerHTML=Array.isArray(rows)&&rows.length?rows.map(x=>`<div class="item"><div>
+      <b style="font-size:16px">${esc(x.codigo)}${x.marca?" · "+esc(x.marca):""}</b>
+      <small>${esc(x.observacao||"")}</small>
+      <small>${x.criado_em?new Date(x.criado_em).toLocaleString("pt-BR"):""}${x.contato?" · "+esc(x.contato):""}</small>
+      </div></div>`).join(""):'<div class="vazio">Nenhum aviso ainda. ✓</div>';
+  }catch(e){$("pedidos").innerHTML='<div class="vazio">Não consegui carregar os avisos agora.</div>';}
+}
 async function enviarPlanilha(){const arq=$("arquivo").files[0];if(!arq){toast("Escolha a planilha");return}
   toast("Importando "+arq.name+"…");const fd=new FormData();fd.append("arquivo",arq);
   const r=await (await fetch("/api/fontes/upload",{method:"POST",body:fd})).json();
@@ -328,34 +385,48 @@ async function buscar(){
       </form></div>`;
     return;
   }
-  // Consolida todas as declarações num resultado só, compacto:
-  // marcas da loja primeiro, o resto atrás de "ver todas as marcas".
-  const PRIOR=["TECFIL","WEGA","MAHLE","MANN","HENGST","FLEETGUARD","DONALDSON","FRAM","BOSCH","PARKER","UFI","WIX","BALDWIN","HIFI"];
-  const mapa=new Map();
-  for(const d of r.declaracoes) for(const g of d.grupos){
-    if(!mapa.has(g.marca)) mapa.set(g.marca,new Map());
-    for(const c of g.codigos) if(!mapa.get(g.marca).has(c.codigo)) mapa.get(g.marca).set(c.codigo,c);
-  }
-  const grupos=[...mapa.entries()].map(([marca,cods])=>({marca,codigos:[...cods.values()]}))
-    .sort((a,b)=>((PRIOR.indexOf(a.marca)+1||99)-(PRIOR.indexOf(b.marca)+1||99))||a.marca.localeCompare(b.marca));
+  // Consolida todas as declarações num resultado só: primeiro as marcas
+  // principais (ordem do dono), o resto atrás de "Mostrar todos" — incluindo
+  // OEM/original e demais marcas. Nada fica escondido de vez.
+  const FM=window.FiltroSmartMarcas;
+  const brutos=[];
+  for(const d of r.declaracoes) for(const g of d.grupos) brutos.push(g);
+  const org=FM.organizarGrupos(brutos);
+  const grupos=[...org.principais,...org.resto];
   const d0=r.declaracoes[0];
   const resumo=grupos.slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ");
   guardar("historico",{codigo:codigo.toUpperCase(),resumo});
-  const grupoHtml=g=>`<div class="grupo">${logoMarca(g.marca)}<div>
-    ${g.codigos.map(c=>`<span class="chip ${c.consultado?"eu":""}" onclick="copiar('${esc(c.codigo)}')">${esc(c.codigo)}
-      ${c.papel&&c.papel!=="concorrente"&&c.papel!=="base"?`<small>${esc(c.papel)}</small>`:""}</span>`).join("")}</div></div>`;
-  const principais=grupos.slice(0,10), resto=grupos.slice(10);
+  const itemHtml=(g,c)=>{
+    const oficial=FM.linkOficial(g.marca,c.codigo);
+    return `<div class="item-codigo">
+      <button type="button" class="chip ${c.consultado?"eu":""}" onclick="copiar('${esc(c.codigo)}')"
+        title="Copiar código">${esc(c.codigo)}${c.papel&&c.papel!=="concorrente"&&c.papel!=="base"?`<small>${esc(c.papel)}</small>`:""}</button>
+      ${oficial
+        ? `<button type="button" class="mini" onclick="confirmarOficial('${esc(g.marca)}','${esc(c.codigo)}')"
+             title="Abrir o catálogo oficial da ${esc(oficial.marca)} para conferir se este código bate com o pesquisado">Confirmar no site oficial ↗</button>`
+        : `<button type="button" class="mini" disabled title="Site oficial desta marca ainda não cadastrado">Site oficial pendente</button>`}
+      <button type="button" class="mini naobate" onclick="naoBate('${esc(g.marca)}','${esc(c.codigo)}')"
+        title="Avisar o dono que este código pode não bater com o pesquisado">⚠ O código não bate</button>
+    </div>`;};
+  const grupoHtml=g=>`<div class="grupo">${logoMarca(g.marca.toUpperCase())}<div>
+    ${g.codigos.map(c=>itemHtml(g,c)).join("")}</div></div>`;
+  const semPrincipal=!org.principais.length;
+  const visiveis=semPrincipal?grupos:org.principais;
   $("painel-resultado").innerHTML=`
    <article class="card">
     <div class="topo"><span class="marca">${esc(d0.marca_base)}</span><span class="codigo">${esc(d0.codigo_base)}</span>
       ${d0.tipo&&d0.tipo!=="OUTROS"?`<span class="selo tipo">${esc(d0.tipo)}</span>`:""}
       <span class="selo">✓ confirmado em catálogo</span>
-      <span class="selo tipo">${grupos.length} marcas · ${grupos.reduce((n,g)=>n+g.codigos.length,0)} códigos</span></div>
+      <span class="selo tipo">${org.totalMarcas} marcas · ${org.totalCodigos} códigos</span></div>
     <div class="fonte">Fontes: ${[...new Set(r.declaracoes.map(d=>d.fonte))].map(esc).join(" · ")} — confira medidas e rosca antes de instalar.</div>
     ${d0.descricao?`<div class="desc">${esc(d0.descricao.slice(0,300))}</div>`:""}
-    <div class="grupos">${principais.map(grupoHtml).join("")}</div>
-    ${resto.length?`<div id="resto-marcas" class="grupos" hidden>${resto.map(grupoHtml).join("")}</div>
-      <div class="acoes"><button onclick="const e=document.getElementById('resto-marcas');e.hidden=!e.hidden;this.textContent=e.hidden?'Ver todas as ${grupos.length} marcas':'Mostrar só as principais'">Ver todas as ${grupos.length} marcas</button></div>`:""}
+    <p class="contador">${semPrincipal
+      ? `Nenhuma marca principal neste grupo — mostrando <b>todos os ${org.totalCodigos} códigos</b>.`
+      : `Mostrando <b>${org.principaisCodigos} códigos das marcas principais</b> de ${org.totalCodigos} no total.`}
+      Em dúvida num item? Toque em “Confirmar no site oficial” para conferir no catálogo da marca.</p>
+    <div class="grupos">${visiveis.map(grupoHtml).join("")}</div>
+    ${!semPrincipal&&org.resto.length?`<div id="resto-marcas" class="grupos" hidden>${org.resto.map(grupoHtml).join("")}</div>
+      <div class="acoes"><button id="btn-todos" data-total="${org.totalCodigos}" onclick="alternarTodos()">Mostrar todos (${org.totalCodigos} códigos)</button></div>`:""}
     <div class="acoes">
       <button class="verde" onclick="compartilhar()">Compartilhar no WhatsApp</button>
       <button onclick="favoritar()">★ Favoritar</button>
@@ -364,6 +435,35 @@ async function buscar(){
     <div id="ia-resultado"></div>
    </article>`;
   ultimo.grupos=grupos;
+}
+function alternarTodos(){
+  const e=document.getElementById("resto-marcas"), b=document.getElementById("btn-todos");
+  if(!e||!b) return;
+  e.hidden=!e.hidden;
+  b.textContent=e.hidden?"Mostrar todos ("+b.dataset.total+" códigos)":"Mostrar só marcas principais";
+}
+function confirmarOficial(marca,codigo){
+  const oficial=window.FiltroSmartMarcas.linkOficial(marca,codigo);
+  if(!oficial){toast("Site oficial da "+marca+" ainda não cadastrado");return}
+  // Sem busca direta no catálogo: copia o código para colar na busca de lá.
+  if(!oficial.busca) navigator.clipboard?.writeText(codigo);
+  toast(oficial.busca
+    ? "Abrindo o catálogo oficial da "+oficial.marca+" — confira se bate com o pesquisado"
+    : codigo+" copiado — cole na busca do catálogo oficial da "+oficial.marca);
+  window.open(oficial.url,"_blank","noopener");
+}
+async function naoBate(marca,codigo){
+  const pesquisado=(ultimo?.codigo||$("q").value||"").toUpperCase();
+  if(!confirm("Avisar que "+marca+" "+codigo+" pode não bater com "+pesquisado+"?\nO dono vai revisar na planilha.")) return;
+  const aviso="[NÃO BATE] Pesquisado: "+pesquisado+" · Similar flagado: "+marca+" "+codigo+
+    " · Confira se é similar mesmo ou erro de planilha.";
+  const r=await (await fetch("/api/pedido",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({codigo:pesquisado,marca,observacao:aviso,vendedor:""})})).json();
+  if(r.nuvem){toast("Aviso registrado para o dono revisar ✓");}
+  else{
+    navigator.clipboard?.writeText(aviso);
+    toast("Sem nuvem agora: aviso salvo neste aparelho e copiado — envie ao dono");
+  }
 }
 async function pesquisarIA(codigo){
   const alvo=$("ia-resultado"); alvo.innerHTML='<div class="vazio">🤖 Pesquisando na internet…</div>';
