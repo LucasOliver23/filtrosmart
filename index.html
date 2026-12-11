@@ -210,7 +210,10 @@ async function removerFonte(fonte){if(!confirm("Remover "+fonte+" da base?"))ret
   const r=await (await fetch("/api/fontes/remover",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({fonte})})).json();
   toast(r.erro||"Planilha removida ✓");renderFontes();atualizarStats();}
-function atualizarStats(){atualizarStats();}
+function atualizarStats(){fetch("/api/stats").then(r=>r.json()).then(s=>{
+  $("st-codigos").textContent=s.codigos.toLocaleString("pt-BR");
+  $("st-marcas").textContent=s.marcas.toLocaleString("pt-BR");
+  $("st-decl").textContent=s.declaracoes.toLocaleString("pt-BR");});}
 function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";setTimeout(()=>e.style.display="none",2200)}
 function aba(nome){["resultado","favoritos","historico","planilhas"].forEach(n=>{
   $("painel-"+n).hidden=n!==nome;$("aba-"+n).classList.toggle("on",n===nome)});
