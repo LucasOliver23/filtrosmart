@@ -264,6 +264,13 @@
       <div class="arquivo"><input type="file" id="arquivo" accept=".xlsx,.xlsm">
       <button onclick="enviarPlanilha()">Adicionar</button></div>
       <div id="fontes" class="lista" style="margin-top:18px"></div>
+      <h3 style="font-size:19px;margin:24px 0 6px">🔗 Vincular códigos (marca/código novo)</h3>
+      <p style="color:#5b6b7d;margin-bottom:12px">Lançou um similar novo? Escreva um código por linha no formato MARCA CODIGO
+      (ex.: TECFIL PSL999) — todos entram no mesmo grupo e a pesquisa passa a trazer junto.</p>
+      <div class="admin-busca">
+        <textarea id="vinculo-codigos" rows="4" placeholder="TECFIL PSL999&#10;FLEETGUARD LF9999" style="padding:15px;border-radius:13px;border:1px solid var(--line);font-size:16px"></textarea>
+        <button onclick="vincularCodigos()">Vincular ao grupo</button>
+      </div>
       <h3 style="font-size:19px;margin:24px 0 6px">⚠ Avisos “o código não bate” e pedidos</h3>
       <p style="color:#5b6b7d;margin-bottom:12px">O que os vendedores flagaram para você revisar na planilha.</p>
       <div id="pedidos" class="lista"></div>
@@ -544,6 +551,23 @@ async function renderPedidos(){
       <small>${x.criado_em?new Date(x.criado_em).toLocaleString("pt-BR"):""}${x.contato?" · "+esc(x.contato):""}</small>
       </div></div>`).join(""):'<div class="vazio">Nenhum aviso ainda. ✓</div>';
   }catch(e){$("pedidos").innerHTML='<div class="vazio">Não consegui carregar os avisos agora.</div>';}
+}
+async function vincularCodigos(){
+  const cfg=window.FILTROSMART_SUPABASE||{}, sessao=sessaoAdmin();
+  if(!cfg.url||!sessao){toast("Entre na área do dono");return}
+  const linhas=$("vinculo-codigos").value.split("\n").map(l=>l.trim()).filter(Boolean)
+    .map(l=>{const p=l.split(/\s+/);return{marca:p[0].toUpperCase(),codigo:p.slice(1).join(" ")}});
+  if(linhas.length<2||linhas.some(x=>!x.codigo)){toast("Escreva pelo menos 2 códigos: MARCA CODIGO");return}
+  const h={apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token,"Content-Type":"application/json"};
+  const id=Date.now()%1000000000, norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  let r=await fetch(cfg.url+"/rest/v1/declaracoes",{method:"POST",headers:h,body:JSON.stringify(
+    {id,marca_base:linhas[0].marca,codigo_base:linhas[0].codigo,codigo_norm:norm(linhas[0].codigo),
+     tipo:"",descricao:"Vinculo manual do dono",fonte:"vinculo-manual",linha:0})});
+  if(!r.ok){toast("Não consegui vincular (sessão expirada?)");return}
+  r=await fetch(cfg.url+"/rest/v1/membros",{method:"POST",headers:h,body:JSON.stringify(
+    linhas.map(x=>({declaracao_id:id,marca:x.marca,codigo:x.codigo,codigo_norm:norm(x.codigo),papel:"similar"})))});
+  toast(r.ok?"Vínculo salvo ✓ pesquisa já traz junto":"Erro ao salvar membros");
+  if(r.ok)$("vinculo-codigos").value="";
 }
 async function enviarPlanilha(){const arq=$("arquivo").files[0];if(!arq){toast("Escolha a planilha");return}
   toast("Importando "+arq.name+"…");const fd=new FormData();fd.append("arquivo",arq);
