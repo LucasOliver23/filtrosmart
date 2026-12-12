@@ -420,12 +420,12 @@ VOX:["#7a1fa2","#fff"],SAKURA:["#d81b60","#fff"],JAPANPARTS:["#1565c0","#fff"],A
 MOTORFIX:["#6a1b9a","#fff"],FILTRON:["#37474f","#fff"],KNECHT:["#455a64","#fff"],UNIFILTER:["#eaf4ff","#0277bd"],
 AUTOMOTIV:["#00838f","#fff"],"ORIGINAL FILTER":["#283593","#fff"],"TURBO FILTROS":["#ad1457","#fff"],
 "FILTROS BRASIL":["#2e7d32","#fff"],OEM:["#26384d","#fff"]};
-// Logo da marca em caixinha branca uniforme (arquivos em logos/, mapa em
-// marcas-prioritarias.js). Sem logo mapeada (Unifilter, Automotiv e marcas
+// Logo da marca em caixinha branca uniforme (data URI embutida no mapa
+// de marcas-prioritarias.js; nenhuma pasta de imagens para publicar). Sem logo mapeada (Unifilter, Automotiv e marcas
 // fora das principais) ou se a imagem falhar: nome em texto estilizado.
 function logoMarca(marca){const m=String(marca||"").toUpperCase();
   const c=CORES_MARCA[m]||["#26384d","#fff"];
-  const arquivo=window.FiltroSmartMarcas.logoMarca(marca);
+  const arquivo=window.FiltroSmartMarcas.logoMarca(marca); // data URI ou null
   if(!arquivo){const extra=m==="FLEETGUARD"?"border-bottom:6px solid #c8102e":"";
     return `<span class="logo-marca" style="background:${c[0]};color:${c[1]};${extra}">${esc(m)}</span>`;}
   return `<span class="logo-marca com-logo" style="--logo-bg:${c[0]};--logo-fg:${c[1]}">`+
