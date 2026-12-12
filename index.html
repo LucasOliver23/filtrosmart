@@ -321,12 +321,12 @@ function buscarLocal(codigo){
   // Unifica: segue os codigos achados para outras declaracoes (mesmo
   // filtro em planilhas diferentes) ate fechar, max 60 declaracoes.
   const vistos=new Set(), ids=[]; let fila=[alvo];
-  for(let rodada=0;rodada<2&&fila.length;rodada++){
+  for(let rodada=0;rodada<2&&fila.length;rodada++){ if(rodada===1&&ids.reduce((a,i)=>a+BASE.membros[i].length,0)>=30) break;
     const nova=[];
     while(fila.length&&ids.length<8){
       const cod=fila.shift();
       for(const i of (INDICE.get(cod)||[])){
-        if(vistos.has(i)) continue; vistos.add(i); ids.push(i);
+        if(vistos.has(i)||ids.length>=8) continue; vistos.add(i); ids.push(i);
         for(const m of BASE.membros[i]){const k=normJs(m[1]);
           if(k.length>=4&&!nova.includes(k)) nova.push(k);}
       }
@@ -414,15 +414,15 @@ async function buscarNuvem(codigo,cfg){
   const alvo=normJs(codigo), h={apikey:cfg.anonKey,Authorization:"Bearer "+cfg.anonKey};
   // Unifica entre planilhas: segue cada codigo achado para outras
   // declaracoes ate fechar (max 3 rodadas / 60 declaracoes).
-  const ids=[], vistos=new Set(), fila=[alvo], codigosVistos=new Set([alvo]);
-  for(let rodada=0;rodada<2&&fila.length&&ids.length<8;rodada++){
+  const ids=[], vistos=new Set(), fila=[alvo], codigosVistos=new Set([alvo]); let totalMembros=0;
+  for(let rodada=0;rodada<2&&fila.length&&ids.length<8;rodada++){ if(rodada===1&&totalMembros>=30) break;
     const lote=fila.splice(0,40);
     const ms=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?codigo_norm=in.(${lote.join(",")})&select=declaracao_id&limit=500`,{headers:h})).json();
-    const novos=[...new Set(ms.map(m=>m.declaracao_id))].filter(id=>!vistos.has(id));
+    const novos=[...new Set(ms.map(m=>m.declaracao_id))].filter(id=>!vistos.has(id)).slice(0,8-ids.length);
     if(!novos.length) break;
     novos.forEach(id=>{vistos.add(id);ids.push(id);});
     const mem=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?declaracao_id=in.(${novos.join(",")})&select=codigo_norm&limit=1000`,{headers:h})).json();
-    for(const m of mem){const k=m.codigo_norm;
+    totalMembros+=mem.length; for(const m of mem){const k=m.codigo_norm;
       if(k&&k.length>=4&&!codigosVistos.has(k)){codigosVistos.add(k);fila.push(k);}}
   }
   if(!ids.length) return {encontrado:false,codigo,sugestoes:[]};
