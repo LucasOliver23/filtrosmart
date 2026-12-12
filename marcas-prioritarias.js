@@ -44,21 +44,21 @@
   var CATALOGOS_OFICIAIS = {
     // catalogo.tecfil.com.br é o catálogo oficial (páginas de produto
     // verificadas); URL de busca por código ainda não verificada.
-    "Tecfil":        { url: "https://catalogo.tecfil.com.br/", busca: false },
+    "Tecfil":        { url: "https://catalogo.tecfil.com.br/busca?termo={codigo}", busca: true },
     // Home oficial com busca rápida por código/conversão (verificado).
     "Wega":          { url: "https://en.wegamotors.com/", busca: false },
     // Domínio oficial do aftermarket verificado; busca por código pendente.
-    "Mahle":         { url: "https://www.mahle-aftermarket.com/", busca: false },
+    "Mahle":         { url: "https://catalogo.mahle.com/", busca: false },
     // Catálogo online oficial verificado (páginas de produto); busca direta
     // por código ainda não verificada.
     "Mann":          { url: "https://www.mann-filter.com/br-pt/catalogo.html", busca: false },
     // Loja/cross-reference oficial verificada.
-    "Donaldson":     { url: "https://shop.donaldson.com/store/pt-br/home", busca: false },
+    "Donaldson":     { url: "https://shop.donaldson.com/store/pt-br/search?searchTerm={codigo}", busca: true },
     // Padrão de produto verificado em vários códigos: /product/CODIGO
     "Fleetguard":    { url: "https://www.fleetguard.com/product/{codigo}", busca: true },
     // Site oficial da lista do Lucas: categoria de filtros da loja oficial.
     // Busca direta por código ainda não verificada: código é copiado.
-    "Unifilter":     { url: "https://unifilter.com.br/", busca: false },
+    "Unifilter":     { url: "https://unifilter.com.br/?s={codigo}&post_type=product", busca: true },
     // Página oficial de produtos verificada.
     "Automotiv":     { url: "https://www.automotivdobrasil.com.br/", busca: false },
     // Busca oficial verificada: /en/search?q=CODIGO
