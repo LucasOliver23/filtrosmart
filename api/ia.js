@@ -34,8 +34,18 @@ body:JSON.stringify({model:process.env.GROQ_MODEL||modeloGroq,temperature:0,mess
 `Filtro "${cod}" fora da base. Busque na web equivalentes em catalogos/fabricantes (Tecfil,Wega,Mahle,Mann,Donaldson,Fleetguard,Hengst,UFI,Hifi). NAO invente: so com fonte concreta, URL https do catalogo/fabricante, nunca pagina de busca; sem fonte, lista vazia. SOMENTE JSON: {"candidatos":[{"marca":"...","codigo":"...","fonte":"https://...","trecho":"curto"}]}`}]})});
 if(!r.ok)throw Object.assign(erro(r.status),{status:r.status});
 const d=await r.json();
-return validarCandidatos(extrairJson(d?.choices?.[0]?.message?.content)?.candidatos);
+return verificarFontes(validarCandidatos(extrairJson(d?.choices?.[0]?.message?.content)?.candidatos),cod,prazo);
 }catch(e){if(e.erroProvedor)throw e;throw erro(e.name=="AbortError"?"timeout":"rede")}finally{clearTimeout(timer)}}
+async function verificarFontes(cands,cod,prazo){
+const normC=c=>String(c).toUpperCase().replace(/[^A-Z0-9]/g,"");
+const uteis=cands.filter(c=>normC(c.codigo)!==normC(cod));
+const ok=await Promise.all(uteis.map(async c=>{
+try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),8000);
+const r=await fetch(c.fonte,{signal:ctl.signal,redirect:"follow",headers:{"User-Agent":"Mozilla/5.0"}});
+clearTimeout(t);if(!r.ok)return null;
+const txt=(await r.text()).toUpperCase().replace(/[^A-Z0-9]/g,"");
+return txt.includes(normC(c.codigo))?c:null}catch(e){return null}}));
+return ok.filter(Boolean)}
 async function handler(req,res){const J=(c,o)=>res.status(c).json(o);if(req.method!="POST")return J(405,{erro:"Use POST {codigo}"});
 let corpo=req.body;if(typeof corpo=="string"){try{corpo=JSON.parse(corpo)}catch(e){corpo={}}}
 const cod=L(corpo?.codigo,40).toUpperCase();
