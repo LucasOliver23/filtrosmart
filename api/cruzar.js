@@ -31,20 +31,29 @@ const FONTES = [
   { marca: "Motorfix",
     url: c => "https://www.motorfix.com.br/?s=" + encodeURIComponent(c),
     extrair(html, cod) {
-      const t = texto(html), achados = [];
+      const t = texto(html).replace(/&nbsp;/g, " "), achados = [];
       const re = /C[óo]digo (?:original|similar):\s*([A-ZÀ-Ú][A-ZÀ-Ú ]{1,25}?):\s*([A-Z0-9][A-Z0-9./-]{2,20})/gi;
       let m;
       while ((m = re.exec(t))) achados.push({ marca: limpo(m[1]), codigo: limpo(m[2]) });
-      // título do produto Motorfix (ex.: CE7930) quando a busca achou
-      if (achados.length) {
-        const tit = t.match(/\b(CE|CM|CB|CL|CU)\d{3,5}\b/);
-        if (tit) achados.push({ marca: "MOTORFIX", codigo: tit[0] });
+      // Formato sem marca: "Código original: 53C0066 Código similar: TEH-0066, SH 60659"
+      const orig = t.match(/C[óo]digo original:\s*([A-Z0-9][A-Z0-9./-]{2,20})/i);
+      const sim = t.match(/C[óo]digo similar:\s*([^A]+?)(?=ALGUMAS|APLICA|$)/i);
+      if (orig && /\d/.test(orig[1]) && !achados.some(a => norm(a.codigo) === norm(orig[1])))
+        achados.push({ marca: "ORIGINAL", codigo: limpo(orig[1]) });
+      if (sim) for (const parte of sim[1].split(",")) {
+        const c = limpo(parte).replace(/\s+/g, "");
+        if (/^[A-Z]{1,4}-?\d{3,}$/.test(c) && !achados.some(a => norm(a.codigo) === norm(c)))
+          achados.push({ marca: "SIMILAR", codigo: c });
       }
+      // Título do produto Motorfix logo após "Resultados da busca: CODIGO TITULO"
+      const tit = t.match(/Resultados da busca:\s*\S+\s+([A-Z]{2}\d{3,5})\b/i);
+      if (tit && achados.length) achados.push({ marca: "MOTORFIX", codigo: tit[1].toUpperCase() });
       return achados;
     } },
   { marca: "Tecfil",
     url: c => "https://catalogo.tecfil.com.br/busca?termo=" + encodeURIComponent(c),
     extrair(html, cod) {
+      if (!norm(texto(html)).includes(norm(cod))) return [];
       const achados = [], vistos = new Set();
       const re = /\/produto\/([A-Z]{2,4}\d{2,5}[A-Z]?)\b/gi;
       let m;
@@ -57,6 +66,7 @@ const FONTES = [
   { marca: "Unifilter",
     url: c => "https://unifilter.com.br/?s=" + encodeURIComponent(c) + "&post_type=product",
     extrair(html, cod) {
+      if (!norm(texto(html)).includes(norm(cod))) return [];
       const achados = [], vistos = new Set();
       const re = /\/produto\/([a-z0-9-]{4,25})\//gi;
       let m;
