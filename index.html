@@ -783,7 +783,7 @@ async function pesquisarIA(codigo){
   try{ await carregarBase(); parecidos=FM.candidatosParecidos(codigo,CODIGOS_BASE,8); }
   catch(e){ parecidos=[]; }
   const blocoBase=parecidos.length
-    ? `<h3>🔎 Parecidos na base</h3>
+    ? `<details style="margin-top:18px"><summary style="cursor:pointer;font-weight:700">🔎 Parecidos na base (${parecidos.length}) — só se foi erro de digitação</summary><h3>🔎 Parecidos na base</h3>
        <p>Estes códigos <b>existem na base</b> e são parecidos com ${esc(codigo)}.
        Parecido <b>não quer dizer equivalente</b>: toque para ver os similares
        dele e confira se é o mesmo filtro antes de vender.</p>
@@ -791,7 +791,7 @@ async function pesquisarIA(codigo){
          <button type="button" class="ia-item" onclick="ir('${esc(x.codigo)}')">
            <b>${esc(x.marca)} ${esc(x.codigo)}</b>
            <small>${esc(x.motivo)} · ver similares deste código ›</small>
-         </button>`).join("")}</div>`
+         </button>`).join("")}</div></details>`
     : `<h3>🔎 Parecidos na base</h3>
        <p>Não achei nenhum código parecido com ${esc(codigo)} na base.
        Não vamos inventar um similar.</p>`;
@@ -847,7 +847,7 @@ async function pesquisarIA(codigo){
   alvo.innerHTML=`<div class="card ia-card">
     <div class="topo"><b style="font-size:19px">🤖 IA investigadora — ${esc(codigo)}</b>
     <span class="selo" style="background:#fff0c2;color:#9a4b00;border-color:#f2cf7e">não confirmado · confira antes de vender</span></div>
-    ${blocoBase}${blocoIa}</div>`;
+    ${blocoIa}${blocoBase}</div>`;
 }
 async function pedir(ev){ev.preventDefault();const f=new FormData(ev.target);
   await fetch("/api/pedido",{method:"POST",headers:{"Content-Type":"application/json"},
