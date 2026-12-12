@@ -76,6 +76,19 @@ const FONTES = [
       }
       return achados;
     } },
+  { marca: "Turbo Filtros",
+    url: c => "https://www.filtrosturbo.com.br/?s=" + encodeURIComponent(c),
+    extrair(html, cod) {
+      const t = texto(html);
+      if (!norm(t).includes(norm(cod))) return [];
+      const achados = [], vistos = new Set();
+      const re = /\b(TB[A-Z]?\d{3,5})\b/g;
+      let m;
+      while ((m = re.exec(t)) && achados.length < 6) {
+        if (!vistos.has(m[1])) { vistos.add(m[1]); achados.push({ marca: "TURBO FILTROS", codigo: m[1] }); }
+      }
+      return achados;
+    } },
   { marca: "Fleetguard",
     url: c => "https://www.fleetguard.com/product/" + encodeURIComponent(c),
     extrair(html, cod) {
