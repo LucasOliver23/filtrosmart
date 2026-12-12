@@ -31,10 +31,10 @@ const FONTES = [
   { marca: "Motorfix",
     url: c => "https://www.motorfix.com.br/?s=" + encodeURIComponent(c),
     extrair(html, cod) {
-      const t = texto(html).replace(/&nbsp;/g, " "), achados = [];
+      const t = texto(html).replace(/&nbsp;/g, " ").replace(/([A-Z0-9])C[óo]digo/g, "$1 Código"), achados = [];
       const re = /C[óo]digo (?:original|similar):\s*([A-ZÀ-Ú][A-ZÀ-Ú ]{1,25}?):\s*([A-Z0-9][A-Z0-9./-]{2,20})/gi;
       let m;
-      while ((m = re.exec(t))) achados.push({ marca: limpo(m[1]), codigo: limpo(m[2]) });
+      while ((m = re.exec(t))) { if (!/APLICA/i.test(m[1]) && /\d/.test(m[2])) achados.push({ marca: limpo(m[1]), codigo: limpo(m[2]) }); }
       // Formato sem marca: "Código original: 53C0066 Código similar: TEH-0066, SH 60659"
       const orig = t.match(/C[óo]digo original:\s*([A-Z0-9][A-Z0-9./-]{2,20})/i);
       const sim = t.match(/C[óo]digo similar:\s*([^A]+?)(?=ALGUMAS|APLICA|$)/i);
@@ -46,7 +46,7 @@ const FONTES = [
           achados.push({ marca: "SIMILAR", codigo: c });
       }
       // Título do produto Motorfix logo após "Resultados da busca: CODIGO TITULO"
-      const tit = t.match(/Resultados da busca:\s*\S+\s+([A-Z]{2}\d{3,5})\b/i);
+      const tit = t.match(/Resultados da busca:\s*\S+\s+([A-Z]{2,4}\d{3,5})\b/i);
       if (tit && achados.length) achados.push({ marca: "MOTORFIX", codigo: tit[1].toUpperCase() });
       return achados;
     } },
@@ -55,7 +55,7 @@ const FONTES = [
     extrair(html, cod) {
       if (!norm(texto(html)).includes(norm(cod))) return [];
       const achados = [], vistos = new Set();
-      const re = /\/produto\/([A-Z]{2,4}\d{2,5}[A-Z]?)\b/gi;
+      const re = /\/produto\/([A-Z]{2,4}\d{3,5}[A-Z]?)\b/gi;
       let m;
       while ((m = re.exec(html)) && achados.length < 6) {
         const c = m[1].toUpperCase();
