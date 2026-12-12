@@ -24,20 +24,37 @@ if(!r.ok)throw Object.assign(erro(r.status),{status:r.status});
 const d=await r.json(),p=d?.candidates?.[0]?.content?.parts;
 return validarCandidatos(extrairJson(Array.isArray(p)?p.map(x=>x.text||"").join("\n"):"")?.candidatos);
 }catch(e){if(e.erroProvedor)throw e;throw erro(e.name=="AbortError"?"timeout":"rede")}finally{clearTimeout(timer)}}
+async function chamarGroq(cod,chave,prazo){
+const erro=d=>Object.assign(new Error(),{erroProvedor:"groq/compound "+d}),resta=prazo-Date.now();
+if(resta<=0)throw erro("timeout");
+const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),Math.min(3e4,resta));
+try{const r=await fetch("https://api.groq.com/openai/v1/chat/completions",
+{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+chave},
+body:JSON.stringify({model:process.env.GROQ_MODEL||"groq/compound",temperature:0,messages:[{role:"user",content:
+`Filtro "${cod}" fora da base. Busque na web equivalentes em catalogos/fabricantes (Tecfil,Wega,Mahle,Mann,Donaldson,Fleetguard,Hengst,UFI,Hifi). NAO invente: so com fonte concreta, URL https do catalogo/fabricante, nunca pagina de busca; sem fonte, lista vazia. SOMENTE JSON: {"candidatos":[{"marca":"...","codigo":"...","fonte":"https://...","trecho":"curto"}]}`}]})});
+if(!r.ok)throw Object.assign(erro(r.status),{status:r.status});
+const d=await r.json();
+return validarCandidatos(extrairJson(d?.choices?.[0]?.message?.content)?.candidatos);
+}catch(e){if(e.erroProvedor)throw e;throw erro(e.name=="AbortError"?"timeout":"rede")}finally{clearTimeout(timer)}}
 async function handler(req,res){const J=(c,o)=>res.status(c).json(o);if(req.method!="POST")return J(405,{erro:"Use POST {codigo}"});
 let corpo=req.body;if(typeof corpo=="string"){try{corpo=JSON.parse(corpo)}catch(e){corpo={}}}
 const cod=L(corpo?.codigo,40).toUpperCase();
 if(!/[A-Z0-9]/.test(cod))return J(400,{erro:"Informe o código do filtro"});
-const chave=process.env.GEMINI_API_KEY;
-if(!chave)return J(200,{configurada:false,provedor:null,navega:false,candidatos:[],
-aviso:"Falta cadastrar GEMINI_API_KEY na Vercel."});
+const chave=process.env.GEMINI_API_KEY,groq=process.env.GROQ_API_KEY;
+if(!chave&&!groq)return J(200,{configurada:false,provedor:null,navega:false,candidatos:[],
+aviso:"Falta cadastrar GEMINI_API_KEY ou GROQ_API_KEY na Vercel."});
 const base={configurada:true,provedor:"Gemini com busca do Google",navega:true},prazo=Date.now()+5e4;let ultimo;
-for(const modelo of modelosGemini()){try{const candidatos=await chamar(cod,chave,modelo,prazo);
+for(const modelo of chave?modelosGemini():[]){try{const candidatos=await chamar(cod,chave,modelo,prazo);
 return J(200,{...base,candidatos,aviso:candidatos.length?
 "Candidato da internet, não confirmado na base. Confira na fonte antes de vender.":
 "A IA não achou candidato com fonte. Não vamos inventar um similar."});
 }catch(e){ultimo=e;if(e.status!=429&&e.status!=404)break}}
-const tec=/^[A-Za-z0-9._-]+ (\d{3}|timeout|rede)$/.test(ultimo?.erroProvedor||"")?ultimo.erroProvedor:MODELO_GEMINI_PADRAO+" rede";
+if(groq){try{const candidatos=await chamarGroq(cod,groq,prazo);
+return J(200,{configurada:true,provedor:"Groq com busca na web",navega:true,candidatos,aviso:candidatos.length?
+"Candidato da internet, não confirmado na base. Confira na fonte antes de vender.":
+"A IA não achou candidato com fonte. Não vamos inventar um similar."});
+}catch(e){ultimo=e}}
+const tec=/^[A-Za-z0-9._/-]+ (\d{3}|timeout|rede)$/.test(ultimo?.erroProvedor||"")?ultimo.erroProvedor:MODELO_GEMINI_PADRAO+" rede";
 return J(200,{...base,candidatos:[],erroProvedor:tec,aviso:tec.endsWith(" 429")?
 "A IA bateu no limite de uso (cota). Use os parecidos da base ou peça investigação.":
 "A IA de internet não respondeu agora. Use os parecidos da base ou peça investigação."})}
