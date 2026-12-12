@@ -579,6 +579,7 @@ async function buscar(){
         <textarea name="observacao" placeholder="Aplicação, veículo, foto do código…"></textarea>
         <button class="verde" style="padding:16px;font-size:17px;font-weight:800;border:0;border-radius:14px;background:linear-gradient(145deg,#25d366,#0da84f);color:#fff;cursor:pointer;min-height:54px">Pedir investigação</button>
       </form></div>`;
+    pesquisarIA(codigo.toUpperCase());
     return;
   }
   // Consolida todas as declarações num resultado só. Estado inicial de
@@ -595,6 +596,8 @@ async function buscar(){
     expandido:false,selecionado:null};
   ultimo.grupos=grupos;
   renderResultado();
+  const totalCodigos=grupos.reduce((n,g)=>n+g.codigos.length,0);
+  if(totalCodigos<=3) pesquisarIA(codigo.toUpperCase());
 }
 function statusSelo(marca,codigo){
   // Selo de status (não é botão): verde = há catálogo oficial cadastrado;
