@@ -53,7 +53,7 @@ const FONTES = [
           achados.push({ marca: "SIMILAR", codigo: c });
       }
       // Título do produto Motorfix logo após "Resultados da busca: CODIGO TITULO"
-      const tit = t.match(/Resultados da busca:\s*\S+\s+([A-Z]{2,4}\d{3,5})\b/i);
+      const tit = t.match(/Resultados da busca:\s*\S+\s+([A-Z]{2,4}\d{3,5}[A-Z]?)\b/i);
       if (tit && achados.length) achados.push({ marca: "MOTORFIX", codigo: tit[1].toUpperCase() });
       return achados;
     } },
