@@ -24,13 +24,13 @@ if(!r.ok)throw Object.assign(erro(r.status),{status:r.status});
 const d=await r.json(),p=d?.candidates?.[0]?.content?.parts;
 return validarCandidatos(extrairJson(Array.isArray(p)?p.map(x=>x.text||"").join("\n"):"")?.candidatos);
 }catch(e){if(e.erroProvedor)throw e;throw erro(e.name=="AbortError"?"timeout":"rede")}finally{clearTimeout(timer)}}
-async function chamarGroq(cod,chave,prazo){
+async function chamarGroq(cod,chave,prazo,modeloGroq="groq/compound"){
 const erro=d=>Object.assign(new Error(),{erroProvedor:"groq/compound "+d}),resta=prazo-Date.now();
 if(resta<=0)throw erro("timeout");
 const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),Math.min(3e4,resta));
 try{const r=await fetch("https://api.groq.com/openai/v1/chat/completions",
 {method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+chave},
-body:JSON.stringify({model:process.env.GROQ_MODEL||"groq/compound",temperature:0,messages:[{role:"user",content:
+body:JSON.stringify({model:process.env.GROQ_MODEL||modeloGroq,temperature:0,messages:[{role:"user",content:
 `Filtro "${cod}" fora da base. Busque na web equivalentes em catalogos/fabricantes (Tecfil,Wega,Mahle,Mann,Donaldson,Fleetguard,Hengst,UFI,Hifi). NAO invente: so com fonte concreta, URL https do catalogo/fabricante, nunca pagina de busca; sem fonte, lista vazia. SOMENTE JSON: {"candidatos":[{"marca":"...","codigo":"...","fonte":"https://...","trecho":"curto"}]}`}]})});
 if(!r.ok)throw Object.assign(erro(r.status),{status:r.status});
 const d=await r.json();
@@ -49,11 +49,11 @@ return J(200,{...base,candidatos,aviso:candidatos.length?
 "Candidato da internet, não confirmado na base. Confira na fonte antes de vender.":
 "A IA não achou candidato com fonte. Não vamos inventar um similar."});
 }catch(e){ultimo=e;if(e.status!=429&&e.status!=404)break}}
-if(groq){try{const candidatos=await chamarGroq(cod,groq,prazo);
+if(groq){for(const mg of ["groq/compound","groq/compound-mini","openai/gpt-oss-120b"]){try{const candidatos=await chamarGroq(cod,groq,prazo,mg);
 return J(200,{configurada:true,provedor:"Groq com busca na web",navega:true,candidatos,aviso:candidatos.length?
 "Candidato da internet, não confirmado na base. Confira na fonte antes de vender.":
 "A IA não achou candidato com fonte. Não vamos inventar um similar."});
-}catch(e){ultimo=e}}
+}catch(e){ultimo=e;if(e.status!=404&&e.status!=429)break}}}
 const tec=/^[A-Za-z0-9._/-]+ (\d{3}|timeout|rede)$/.test(ultimo?.erroProvedor||"")?ultimo.erroProvedor:MODELO_GEMINI_PADRAO+" rede";
 return J(200,{...base,candidatos:[],erroProvedor:tec,aviso:tec.endsWith(" 429")?
 "A IA bateu no limite de uso (cota). Use os parecidos da base ou peça investigação.":
