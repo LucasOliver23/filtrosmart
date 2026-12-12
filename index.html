@@ -565,7 +565,10 @@ function statusSelo(marca,codigo){
     : '<span class="status pendente">◷ Pendente de validação</span>';
 }
 function linhasHtml(grupos){
-  return grupos.map(g=>g.codigos.map(c=>`
+  // Código interno de planilha (ex.: Hifi HF050850) nunca vira linha,
+  // mesmo se vier por outro caminho (candidatos da IA).
+  const FM=window.FiltroSmartMarcas;
+  return grupos.map(g=>g.codigos.filter(c=>!FM.ehCodigoInterno(g.marca,c)).map(c=>`
     <button type="button" class="linha-similar" data-chave="${esc(g.marca+"|"+c.codigo)}"
       onclick="selecionarLinha('${esc(g.marca)}','${esc(c.codigo)}',this)"
       aria-label="Selecionar ${esc(g.marca)} ${esc(c.codigo)} para confirmar no catálogo oficial">
@@ -609,10 +612,16 @@ function renderResultado(){
     return `<option value="${esc(chave)}"${chave===resultadoAtual.selecionado?" selected":""}>${esc(i.marca)} — ${esc(i.codigo)}</option>`;
   }).join("");
   // Marca/código em destaque: o item consultado, quando identificado.
+  // Buscando pelo código interno (ex.: HF050850) o grupo é encontrado,
+  // mas o destaque mostra o código normal, nunca o interno.
   let destaque={marca:d0.marca_base,codigo:d0.codigo_base};
   for(const g of [...org.principais,...org.resto]){
     const achado=g.codigos.find(c=>c.consultado);
     if(achado){destaque={marca:g.marca,codigo:achado.codigo};break;}
+  }
+  if(FM.ehCodigoInterno(destaque.marca,destaque.codigo)){
+    const primeiro=[...org.principais,...org.resto].find(g=>g.codigos.length);
+    if(primeiro) destaque={marca:primeiro.marca,codigo:primeiro.codigos[0].codigo};
   }
   $("painel-resultado").innerHTML=`
    <article class="card">
@@ -747,8 +756,13 @@ async function pedir(ev){ev.preventDefault();const f=new FormData(ev.target);
   toast("Pedido registrado ✓");ev.target.reset();}
 function copiar(c){navigator.clipboard?.writeText(c);toast(c+" copiado ✓")}
 function textoSimilares(){if(!ultimo?.encontrado)return"";
+  // Copiar/WhatsApp sem código interno de planilha (ex.: Hifi HF050850).
+  const FM=window.FiltroSmartMarcas;
+  const grupos=(ultimo.grupos||ultimo.declaracoes[0].grupos)
+    .map(g=>({marca:g.marca,codigos:g.codigos.filter(c=>!FM.ehCodigoInterno(g.marca,c))}))
+    .filter(g=>g.codigos.length);
   return `Filtro ${ultimo.codigo.toUpperCase()} — similares:\n`+
-    (ultimo.grupos||ultimo.declaracoes[0].grupos).slice(0,12).map(g=>`${g.marca}: ${g.codigos.map(c=>c.codigo).join(", ")}`).join("\n")+
+    grupos.slice(0,12).map(g=>`${g.marca}: ${g.codigos.map(c=>c.codigo).join(", ")}`).join("\n")+
     `\n(FiltroSmart — confira medidas/rosca)`;}
 function copiarTudo(){navigator.clipboard?.writeText(textoSimilares());toast("Similares copiados ✓")}
 function compartilhar(){window.open("https://wa.me/?text="+encodeURIComponent(textoSimilares()),"_blank")}

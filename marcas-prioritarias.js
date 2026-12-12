@@ -131,6 +131,31 @@
     return String(codigo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   }
 
+  // Código interno de planilha: existe na base para ligar as declarações,
+  // mas NÃO é código de produto para mostrar ao usuário (pedido do Lucas
+  // em 2026-12-11: na Hifi aparecia HF050850 ao lado do código normal).
+  // Na base embutida/Supabase ele vem como marca "HIFI (INTERNO)" com
+  // código HF + dígitos e papel "interno"; o mesmo marcador existe em
+  // "HENGST (INTERNO)" (IDs numéricos internos, não códigos Hengst).
+  // São os únicos dois usos de papel "interno" na base, por isso a regra
+  // vale para os dois. Código HF de outra marca (ex.: Fleetguard) é
+  // código de produto legítimo e continua aparecendo.
+  // Aceita (marca, codigo, papel) ou (marca, {codigo, papel}).
+  // Filtrar aqui é só apresentação: o dado continua na base e buscar
+  // pelo código interno continua encontrando o grupo.
+  function ehCodigoInterno(marca, codigo, papel) {
+    var item = (codigo && typeof codigo === "object") ? codigo : null;
+    var cod = normCodigo(item ? item.codigo : codigo);
+    var pap = normalizarMarca(papel || (item && item.papel) || "");
+    var marcaBruta = String(marca || "")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+    if (marcaBruta.split(" ").indexOf("INTERNO") >= 0) return true;
+    if (pap === "INTERNO") return true;
+    if (marcaPrincipal(marca) === "Hifi Filter" && /^HF\d+$/.test(cod)) return true;
+    return false;
+  }
+
   // Recebe grupos [{marca, codigos:[{codigo,papel,consultado}]}] (podendo vir
   // de várias declarações já consolidadas ou não) e devolve:
   // { principais:[...], resto:[...], totalCodigos, principaisCodigos }
@@ -138,8 +163,12 @@
   // - código repetido na mesma marca aparece uma vez;
   // - principais na ordem de MARCAS_PRINCIPAIS; dentro da marca, o código
   //   consultado primeiro e o resto em ordem alfabética estável;
-  // - resto: OEM/original primeiro, depois alfabético. Nada é escondido:
-  //   tudo que não é principal continua em `resto` (Mostrar todos).
+  // - resto: OEM/original primeiro, depois alfabético. Tudo que não é
+  //   principal continua em `resto` (Mostrar todos);
+  // - código interno de planilha (ehCodigoInterno, ex.: Hifi HF050850)
+  //   não entra em grupo nenhum: some da lista, dos contadores e do
+  //   seletor de confirmação, mas continua na base para a busca achar
+  //   o grupo. Grupo que só tinha código interno não vira linha vazia.
   function organizarGrupos(grupos) {
     var porChave = new Map();
     (grupos || []).forEach(function (g) {
@@ -151,6 +180,7 @@
       }
       var grupo = porChave.get(chave);
       (g.codigos || []).forEach(function (c) {
+        if (ehCodigoInterno(g.marca, c)) return;
         var k = normCodigo(c.codigo);
         if (!k || grupo.vistos.has(k)) return;
         grupo.vistos.add(k);
@@ -231,6 +261,7 @@
     CATALOGOS_OFICIAIS: CATALOGOS_OFICIAIS,
     normalizarMarca: normalizarMarca,
     marcaPrincipal: marcaPrincipal,
+    ehCodigoInterno: ehCodigoInterno,
     prioridade: prioridade,
     organizarGrupos: organizarGrupos,
     gruposVisiveis: gruposVisiveis,
