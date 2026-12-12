@@ -70,7 +70,6 @@
     font-size:17px;font-weight:800;line-height:1.3;padding:14px;display:flex;gap:10px;align-items:center;text-align:left}
   .confirmar-topo .info{flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:var(--blue);color:#fff;
     display:grid;place-items:center;font-style:italic;font-size:21px}
-  .fonte{color:var(--mut);font-size:13px;margin-top:12px;line-height:1.5}
   .desc{color:var(--mut);font-size:14px;margin-top:8px;line-height:1.5;white-space:pre-line}
   .contador{color:#33475f;font-size:14px;margin-top:12px;line-height:1.5}
   .contador b{color:#075fb8}
@@ -97,6 +96,11 @@
   .logo-marca{display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:6px 7px;
     border-radius:7px;font-weight:900;font-style:italic;letter-spacing:.2px;font-size:15px;line-height:1.1;
     text-transform:uppercase;overflow-wrap:anywhere}
+  .logo-marca.com-logo{background:#fff;border:1px solid var(--line);height:54px;padding:5px 7px}
+  .logo-marca.com-logo img{max-width:100%;max-height:42px;object-fit:contain;display:block}
+  .logo-marca.com-logo .logo-texto{display:none}
+  .logo-marca.com-logo.sem-logo{background:var(--logo-bg,#26384d);color:var(--logo-fg,#fff)}
+  .logo-marca.com-logo.sem-logo .logo-texto{display:block}
   .linha-info{min-width:0}
   .linha-info b{display:block;font-size:17px;text-transform:uppercase;overflow-wrap:anywhere}
   .linha-info span{display:block;color:#44566c;font-size:16px;margin-top:2px;overflow-wrap:anywhere}
@@ -159,6 +163,8 @@
     .confirmacao .acoes{grid-template-columns:1fr}
     .linha-similar{grid-template-columns:86px minmax(0,1fr) auto 13px;gap:9px;padding:12px 2px}
     .logo-marca{font-size:12px;min-height:42px}
+    .logo-marca.com-logo{height:48px;padding:4px 5px}
+    .logo-marca.com-logo img{max-height:38px}
     .linha-info b{font-size:15px}.linha-info span{font-size:15px}
     .status{font-size:11px;padding:7px 8px;max-width:118px}
     .acoes-resultado button{font-size:15px;min-height:60px;padding:12px 8px}
@@ -206,7 +212,6 @@
       </label>
       <button class="btn-buscar" onclick="buscar()">⌕&nbsp; Buscar</button>
     </div>
-    <div class="atalhos" id="atalhos"></div>
   </section>
 
   <nav class="abas" aria-label="Seções">
@@ -405,7 +410,7 @@ carregarBase();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let ultimo=null;
-let resultadoAtual=null;   // {codigo, org, d0, fontes, expandido, selecionado}
+let resultadoAtual=null;   // {codigo, org, d0, expandido, selecionado}
 let itensConfirmacaoAtual=[];
 const CORES_MARCA={TECFIL:["#0057b8","#fff"],WEGA:["#e30613","#fff"],DONALDSON:["#eaf4ff","#004b8d"],
 FLEETGUARD:["#fff","#111"],MANN:["#f7b500","#075e2c"],MAHLE:["#00539f","#fff"],HENGST:["#eaf4ff","#123a73"],
@@ -415,10 +420,18 @@ VOX:["#7a1fa2","#fff"],SAKURA:["#d81b60","#fff"],JAPANPARTS:["#1565c0","#fff"],A
 MOTORFIX:["#6a1b9a","#fff"],FILTRON:["#37474f","#fff"],KNECHT:["#455a64","#fff"],UNIFILTER:["#eaf4ff","#0277bd"],
 AUTOMOTIV:["#00838f","#fff"],"ORIGINAL FILTER":["#283593","#fff"],"TURBO FILTROS":["#ad1457","#fff"],
 "FILTROS BRASIL":["#2e7d32","#fff"],OEM:["#26384d","#fff"]};
-// Logo em texto estilizado (sem baixar logo oficial de terceiro).
-function logoMarca(m){const c=CORES_MARCA[m]||["#26384d","#fff"];
-  const extra=m==="FLEETGUARD"?"border-bottom:6px solid #c8102e":"";
-  return `<span class="logo-marca" style="background:${c[0]};color:${c[1]};${extra}">${esc(m)}</span>`;}
+// Logo da marca em caixinha branca uniforme (arquivos em logos/, mapa em
+// marcas-prioritarias.js). Sem logo mapeada (Unifilter, Automotiv e marcas
+// fora das principais) ou se a imagem falhar: nome em texto estilizado.
+function logoMarca(marca){const m=String(marca||"").toUpperCase();
+  const c=CORES_MARCA[m]||["#26384d","#fff"];
+  const arquivo=window.FiltroSmartMarcas.logoMarca(marca);
+  if(!arquivo){const extra=m==="FLEETGUARD"?"border-bottom:6px solid #c8102e":"";
+    return `<span class="logo-marca" style="background:${c[0]};color:${c[1]};${extra}">${esc(m)}</span>`;}
+  return `<span class="logo-marca com-logo" style="--logo-bg:${c[0]};--logo-fg:${c[1]}">`+
+    `<img src="${arquivo}" alt="Logo ${esc(marca)}" loading="lazy" `+
+    `onerror="this.parentNode.classList.add('sem-logo');this.remove()">`+
+    `<span class="logo-texto">${esc(m)}</span></span>`;}
 // Imagem ilustrativa genérica por tipo (SVG). Foto real do produto entra
 // depois: a moldura já guarda data-foto-futura com o código pesquisado.
 function filtroSvg(tipo){
@@ -540,7 +553,6 @@ async function buscar(){
   const resumo=grupos.slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ");
   guardar("historico",{codigo:codigo.toUpperCase(),resumo});
   resultadoAtual={codigo,org,d0:r.declaracoes[0],
-    fontes:[...new Set(r.declaracoes.map(d=>d.fonte))],
     expandido:false,selecionado:null};
   ultimo.grupos=grupos;
   renderResultado();
@@ -557,7 +569,7 @@ function linhasHtml(grupos){
     <button type="button" class="linha-similar" data-chave="${esc(g.marca+"|"+c.codigo)}"
       onclick="selecionarLinha('${esc(g.marca)}','${esc(c.codigo)}',this)"
       aria-label="Selecionar ${esc(g.marca)} ${esc(c.codigo)} para confirmar no catálogo oficial">
-      ${logoMarca(g.marca.toUpperCase())}
+      ${logoMarca(g.marca)}
       <span class="linha-info"><b>${esc(g.marca)}</b><span>${esc(c.codigo)}</span>${
         c.papel&&c.papel!=="concorrente"&&c.papel!=="base"?`<small>${esc(c.papel)}</small>`:""}</span>
       ${statusSelo(g.marca,c.codigo)}<span class="seta">›</span>
@@ -584,7 +596,7 @@ function focarConfirmacao(marca,codigo){
 function renderResultado(){
   if(!resultadoAtual) return;
   const FM=window.FiltroSmartMarcas;
-  const {codigo,org,d0,fontes,expandido}=resultadoAtual;
+  const {codigo,org,d0,expandido}=resultadoAtual;
   const semPrincipal=!org.principais.length;
   // Recolhido: resto NÃO é renderizado (nem escondido no DOM).
   const visiveis=FM.gruposVisiveis(org,expandido);
@@ -621,7 +633,6 @@ function renderResultado(){
         onclick="focarConfirmacao('${esc(destaque.marca)}','${esc(destaque.codigo)}')">
         <span class="info">i</span><span>Confirmar<br>no site oficial</span></button>
     </div>
-    <div class="fonte">Fontes: ${fontes.map(esc).join(" · ")} — confira medidas e rosca antes de instalar.</div>
     ${d0.descricao?`<div class="desc">${esc(d0.descricao.slice(0,300))}</div>`:""}
     <p class="contador">${semPrincipal
       ? `Nenhuma marca principal neste grupo — mostrando <b>todos os ${org.totalCodigos} códigos</b>.`
@@ -746,8 +757,6 @@ function favoritar(){if(!ultimo?.encontrado)return;
     resumo:(ultimo.grupos||ultimo.declaracoes[0].grupos).slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ")});
   toast("Favoritado ★");}
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter")buscar()});
-["PSL962","ARS9840","PSA685","WO480","P554685"].forEach(c=>{
-  const b=document.createElement("button");b.textContent=c;b.onclick=()=>ir(c);$("atalhos").appendChild(b);});
 atualizarStats();
 </script>
 </body>

@@ -37,9 +37,10 @@
     "FILTROS BRASIL": "Filtros Brasil"
   };
 
-  // Catálogos oficiais verificados por busca web em 2026-12-11.
-  // Pendentes (url:null ou só página inicial): aguardando a lista de sites
-  // oficiais do Lucas para trocar pelo link de busca de cada marca.
+  // Catálogos oficiais: verificados por busca web e conferidos com a lista
+  // de sites oficiais que o Lucas mandou em 2026-12-11 (PDF de referências).
+  // Onde o PDF traz só o site institucional, mantemos o catálogo/loja
+  // oficial já verificado, que é onde a pessoa confere o código.
   var CATALOGOS_OFICIAIS = {
     // catalogo.tecfil.com.br é o catálogo oficial (páginas de produto
     // verificadas); URL de busca por código ainda não verificada.
@@ -50,13 +51,14 @@
     "Mahle":         { url: "https://www.mahle-aftermarket.com/", busca: false },
     // Catálogo online oficial verificado (páginas de produto); busca direta
     // por código ainda não verificada.
-    "Mann":          { url: "https://www.mann-filter.com/", busca: false },
+    "Mann":          { url: "https://www.mann-filter.com/br-pt.html", busca: false },
     // Loja/cross-reference oficial verificada.
     "Donaldson":     { url: "https://shop.donaldson.com/", busca: false },
     // Padrão de produto verificado em vários códigos: /product/CODIGO
     "Fleetguard":    { url: "https://www.fleetguard.com/product/{codigo}", busca: true },
-    // Site encontrado não confirmou catálogo de filtros: pendente.
-    "Unifilter":     { url: null, busca: false },
+    // Site oficial da lista do Lucas: categoria de filtros da loja oficial.
+    // Busca direta por código ainda não verificada: código é copiado.
+    "Unifilter":     { url: "https://unifilter.com.br/product-category/filtros/", busca: false },
     // Página oficial de produtos verificada.
     "Automotiv":     { url: "https://www.automotivdobrasil.com.br/produtos", busca: false },
     // Busca oficial verificada: /en/search?q=CODIGO
@@ -74,6 +76,32 @@
     "Hifi Filter":   { url: "https://catalog.hifi-filter.com/en-GB/product-compatible", busca: false },
     // Domínio consta no catálogo da marca; busca online não verificada.
     "Filtros Brasil": { url: "https://www.filtrosbrasil.com.br/", busca: false }
+  };
+
+  // Logo de cada marca principal (arquivo em logos/, ao lado do index.html).
+  // Obtidas em 2026-12-11 das fontes da lista do Lucas: site/kit de mídia
+  // oficial quando entregou imagem (Hifi Filter, Filtros Brasil, Original
+  // Filter, Turbo Filtros), diretório da lista (Wega/Seeklogo) ou página
+  // que exibe a logo da marca; todas conferidas visualmente.
+  // Unifilter e Automotiv: nenhuma fonte entregou logo limpa (a do
+  // Seeklogo é da Uni Filter de motos, outra empresa) — ficam null e a
+  // tela mostra o nome em texto estilizado, sem inventar logo.
+  var LOGOS = {
+    "Tecfil": "logos/tecfil.png",
+    "Wega": "logos/wega.png",
+    "Mahle": "logos/mahle.png",
+    "Mann": "logos/mann.png",
+    "Donaldson": "logos/donaldson.png",
+    "Fleetguard": "logos/fleetguard.png",
+    "Unifilter": null,
+    "Automotiv": null,
+    "Hengst": "logos/hengst.png",
+    "UFI": "logos/ufi.svg",
+    "Motorfix": "logos/motorfix.png",
+    "Original Filter": "logos/original-filter.png",
+    "Turbo Filtros": "logos/turbo-filtros.png",
+    "Hifi Filter": "logos/hifi-filter.png",
+    "Filtros Brasil": "logos/filtros-brasil.svg"
   };
 
   function normalizarMarca(nome) {
@@ -185,8 +213,16 @@
     };
   }
 
+  // Caminho da logo da marca, ou null (texto estilizado na tela).
+  function logoMarca(nome) {
+    var canonica = marcaPrincipal(nome);
+    return canonica ? (LOGOS[canonica] || null) : null;
+  }
+
   var api = {
     MARCAS_PRINCIPAIS: MARCAS_PRINCIPAIS,
+    LOGOS: LOGOS,
+    logoMarca: logoMarca,
     ALIASES: ALIASES,
     CATALOGOS_OFICIAIS: CATALOGOS_OFICIAIS,
     normalizarMarca: normalizarMarca,
