@@ -53,7 +53,7 @@ const FONTES = [
           achados.push({ marca: "SIMILAR", codigo: c });
       }
       // Título do produto Motorfix logo após "Resultados da busca: CODIGO TITULO"
-      const tit = t.match(/Resultados da busca:\s*\S+\s+([A-Z]{2,4}\d{3,5}[A-Z]?)\b/i);
+      const tit = t.match(/Resultados da busca:\s*\S+\s+([A-Z]{1,4}\d{3,5}[A-Z]?)\b/i);
       if (tit && achados.length) achados.push({ marca: "MOTORFIX", codigo: tit[1].toUpperCase() });
       return achados;
     } },
@@ -62,7 +62,7 @@ const FONTES = [
     extrair(html, cod) {
       if (!norm(texto(html)).includes(norm(cod))) return [];
       const achados = [], vistos = new Set();
-      const re = /\/produto\/([A-Z]{2,4}\d{3,5}[A-Z]?)\b/gi;
+      const re = /\/produto\/([A-Z]{1,4}\d{3,5}[A-Z]?)\b/gi;
       let m;
       while ((m = re.exec(html)) && achados.length < 6) {
         const c = m[1].toUpperCase();
