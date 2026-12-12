@@ -31,7 +31,14 @@ const FONTES = [
   { marca: "Motorfix",
     url: c => "https://www.motorfix.com.br/?s=" + encodeURIComponent(c),
     extrair(html, cod) {
-      const t = texto(html).replace(/&nbsp;/g, " ").replace(/([A-Z0-9])C[óo]digo/g, "$1 Código"), achados = [];
+      let t = texto(html).replace(/&nbsp;/g, " ").replace(/([A-Z0-9])C[óo]digo/g, "$1 Código");
+      const ini = t.indexOf("Resultados da busca:");
+      if (ini >= 0) t = t.slice(ini, ini + 600);
+      // Só aceita se o código pesquisado é o título, original ou similar
+      // DESTE produto — busca que traz outro filtro não entra.
+      const cabeca = t.split(/ALGUMAS APLICA/i)[0];
+      if (!norm(cabeca).includes(norm(cod))) return [];
+      const achados = [];
       const re = /C[óo]digo (?:original|similar):\s*([A-ZÀ-Ú][A-ZÀ-Ú ]{1,25}?):\s*([A-Z0-9][A-Z0-9./-]{2,20})/gi;
       let m;
       while ((m = re.exec(t))) { if (!/APLICA/i.test(m[1]) && /\d/.test(m[2])) achados.push({ marca: limpo(m[1]), codigo: limpo(m[2]) }); }
@@ -117,7 +124,9 @@ async function cruzar(codigoInicial, prazo) {
         const k = norm(a.marca + a.codigo);
         if (!encontrados.has(k)) {
           encontrados.set(k, a);
-          if (!pesquisados.has(norm(a.codigo))) novos.push(a.codigo);
+          // Não repesquisa código original/OEM: ele leva a outros
+          // filtros do mesmo veículo que NÃO são similares.
+          if (!pesquisados.has(norm(a.codigo)) && !/^(ORIGINAL|SUZUKI|CLAAS|LIUGONG|KOMATSU|XCMG|CATERPILLAR)$/i.test(a.marca)) novos.push(a.codigo);
         }
       }
     }
