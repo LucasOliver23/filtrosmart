@@ -385,7 +385,7 @@ window.fetch=async(url,opts)=>{
         const rows=await (await fetchOriginal(
           `${cfg.url}/rest/v1/declaracoes?select=fonte&order=id&offset=${inicio}&limit=1000`,
           {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token}})).json();
-        rows.forEach(d=>cont[d.fonte]=(cont[d.fonte]||0)+1);
+        if(!Array.isArray(rows)) return json({fontes:[],erro:"Sessão expirada — saia e entre de novo na área do dono"}); rows.forEach(d=>cont[d.fonte]=(cont[d.fonte]||0)+1);
         if(rows.length<1000) break;
       }
       return json({fontes:Object.entries(cont).map(([fonte,declaracoes])=>({fonte,declaracoes}))});
@@ -418,7 +418,7 @@ async function buscarNuvem(codigo,cfg){
   for(let rodada=0;rodada<2&&fila.length&&ids.length<8;rodada++){ if(rodada===1&&totalMembros>=30) break;
     const lote=fila.splice(0,40);
     const ms=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?codigo_norm=in.(${lote.join(",")})&select=declaracao_id&limit=500`,{headers:h})).json();
-    const novos=[...new Set(ms.map(m=>m.declaracao_id))].filter(id=>!vistos.has(id)).slice(0,8-ids.length);
+    const novos=[...new Set(ms.map(m=>m.declaracao_id))].filter(id=>!vistos.has(id)).slice(0,rodada===0?8-ids.length:Math.min(2,8-ids.length));
     if(!novos.length) break;
     novos.forEach(id=>{vistos.add(id);ids.push(id);});
     const mem=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?declaracao_id=in.(${novos.join(",")})&select=codigo_norm&limit=1000`,{headers:h})).json();
@@ -535,9 +535,9 @@ async function renderFontes(){
   $("admin-login").hidden=logado; $("admin-area").hidden=!logado;
   if(!logado) return;
   const r=await (await fetch("/api/fontes")).json();
-  $("fontes").innerHTML=r.fontes.map(f=>`<div class="item"><div><b style="font-size:17px">${esc(f.fonte)}</b>
+  $("fontes").innerHTML=r.erro?`<div class="vazio">${esc(r.erro)}</div>`:r.fontes.length?r.fontes.map(f=>`<div class="item"><div><b style="font-size:17px">${esc(f.fonte)}</b>
     <small>${f.declaracoes.toLocaleString("pt-BR")} declarações</small></div>
-    <button onclick="removerFonte('${esc(f.fonte)}')" style="padding:11px 18px;border-radius:11px;border:1px solid #5c2b2b;background:#2b1215;color:#ff8a8a;font-weight:800;cursor:pointer">Remover</button></div>`).join("");
+    <button onclick="removerFonte('${esc(f.fonte)}')" style="padding:11px 18px;border-radius:11px;border:1px solid #5c2b2b;background:#2b1215;color:#ff8a8a;font-weight:800;cursor:pointer">Remover</button></div>`).join(""):'<div class="vazio">Nenhuma planilha na base ainda.</div>';
   renderPedidos();}
 async function renderPedidos(){
   const cfg=window.FILTROSMART_SUPABASE||{}, sessao=sessaoAdmin();
@@ -740,7 +740,8 @@ function renderResultado(){
       ? `Nenhuma marca principal neste grupo — mostrando <b>todos os ${org.totalCodigos} códigos</b>.`
       : expandido
         ? `Mostrando <b>todos os ${org.totalCodigos} códigos</b> (${org.principaisCodigos} das marcas principais).`
-        : `Mostrando só <b>${org.principaisCodigos} códigos das marcas principais</b> de ${org.totalCodigos} no total. Os demais similares ficam ocultos até você tocar em Mostrar todos.`}</p>
+        : `Mostrando só <b>${org.principaisCodigos} códigos das marcas principais</b> de ${org.totalCodigos} no total. Os demais similares ficam ocultos até você tocar em Mostrar todos.`}
+      ${org.totalCodigos>60?`<p style="background:#fff4e0;border:1px solid #f0c36d;border-radius:12px;padding:12px 14px;color:#7a5200;font-weight:700">⚠ Grupo grande (${org.totalCodigos} códigos) — confira no catálogo oficial antes de vender.</p>`:""}</p>
     <section class="confirmacao" aria-label="Confirmar no catálogo oficial">
       <h3>Confirmar no catálogo oficial</h3>
       <p>Em dúvida se um código bate com o pesquisado? Toque na linha do similar ou escolha
