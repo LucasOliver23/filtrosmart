@@ -795,6 +795,21 @@ async function pesquisarIA(codigo){
   // Camada IA internet (função serverless /api/ia): só candidato com
   // fonte; sem chave cadastrada na Vercel, aviso honesto.
   let blocoIa="";
+  // Agente de cruzamento: pesquisa nos catálogos oficiais e volta a
+  // pesquisar cada código novo até fechar o cruzamento.
+  try{
+    const rc=await fetchOriginal("/api/cruzar",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({codigo})});
+    const c=await rc.json();
+    if(rc.ok&&(c.encontrados||[]).length){
+      blocoIa+=`<h3 style="margin-top:18px">🔗 Cruzamento nos catálogos oficiais</h3>
+        <p>${esc(c.aviso||"")} Rodadas: ${c.rodadas}${c.fechou?" · cruzamento fechado":""}.</p>
+        <div class="ia-lista">${c.encontrados.map(x=>`
+          <div class="ia-item"><b>${esc(x.marca)} ${esc(x.codigo)}</b>
+          <small>Fonte: <a class="ia-fonte" href="${esc(x.fonte)}" target="_blank" rel="noopener noreferrer">${esc(x.fonte)}</a></small></div>`).join("")}</div>`;
+    }
+  }catch(e){}
   try{
     const resp=await fetchOriginal("/api/ia",{method:"POST",
       headers:{"Content-Type":"application/json"},
@@ -802,11 +817,11 @@ async function pesquisarIA(codigo){
     const r=await resp.json();
     if(!resp.ok||r.erro) throw new Error(r.erro||("HTTP "+resp.status));
     if(!r.configurada){
-      blocoIa=`<div class="ia-aviso">🤖 ${esc(r.aviso||"A IA de internet ainda não está ligada.")}
+      blocoIa+=`<div class="ia-aviso">🤖 ${esc(r.aviso||"A IA de internet ainda não está ligada.")}
         Enquanto isso, valem os parecidos da base acima e o
         <b>Pedir investigação</b> abaixo.</div>`;
     }else if((r.candidatos||[]).length){
-      blocoIa=`<h3 style="margin-top:18px">🌐 Candidatos da internet</h3>
+      blocoIa+=`<h3 style="margin-top:18px">🌐 Candidatos da internet</h3>
         <p>${esc(r.aviso||"Candidato encontrado na internet, ainda não confirmado na base.")}</p>
         <div class="ia-lista">${r.candidatos.map(x=>`
           <div class="ia-item">
@@ -818,11 +833,11 @@ async function pesquisarIA(codigo){
         Candidato da internet <b>não entra na base sozinho</b>: confira no
         catálogo e peça a investigação para o dono cadastrar.</p>`;
     }else{
-      blocoIa=`<div class="ia-aviso">🤖 ${esc(r.aviso||"A IA pesquisou e não achou candidato com fonte para esse código.")}
+      blocoIa+=`<div class="ia-aviso">🤖 ${esc(r.aviso||"A IA pesquisou e não achou candidato com fonte para esse código.")}
         Peça a investigação abaixo que a gente confere nos catálogos.</div>`;
     }
   }catch(e){
-    blocoIa=`<div class="ia-aviso">🤖 A IA de internet não respondeu agora
+    blocoIa+=`<div class="ia-aviso">🤖 A IA de internet não respondeu agora
       (ela roda na Vercel, em /api/ia). Valem os parecidos da base acima
       e o <b>Pedir investigação</b> abaixo.</div>`;
   }
