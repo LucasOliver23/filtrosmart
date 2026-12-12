@@ -51,31 +51,34 @@
     "Mahle":         { url: "https://www.mahle-aftermarket.com/", busca: false },
     // Catálogo online oficial verificado (páginas de produto); busca direta
     // por código ainda não verificada.
-    "Mann":          { url: "https://www.mann-filter.com/br-pt.html", busca: false },
+    "Mann":          { url: "https://www.mann-filter.com/br-pt/catalogo.html", busca: false },
     // Loja/cross-reference oficial verificada.
-    "Donaldson":     { url: "https://shop.donaldson.com/", busca: false },
+    "Donaldson":     { url: "https://shop.donaldson.com/store/pt-br/home", busca: false },
     // Padrão de produto verificado em vários códigos: /product/CODIGO
     "Fleetguard":    { url: "https://www.fleetguard.com/product/{codigo}", busca: true },
     // Site oficial da lista do Lucas: categoria de filtros da loja oficial.
     // Busca direta por código ainda não verificada: código é copiado.
-    "Unifilter":     { url: "https://unifilter.com.br/product-category/filtros/", busca: false },
+    "Unifilter":     { url: "https://unifilter.com.br/", busca: false },
     // Página oficial de produtos verificada.
-    "Automotiv":     { url: "https://www.automotivdobrasil.com.br/produtos", busca: false },
+    "Automotiv":     { url: "https://www.automotivdobrasil.com.br/", busca: false },
     // Busca oficial verificada: /en/search?q=CODIGO
-    "Hengst":        { url: "https://www.hengst.com/en/search?q={codigo}", busca: true },
+    "Hengst":        { url: "https://catalog.hengst.com/pt-br/catalogo-online/procurar/", busca: false },
     // Catálogo aftermarket oficial citado pelo site do grupo; busca direta
     // por código ainda não verificada.
     "UFI":           { url: "https://www.ufi-aftermarket.com/", busca: false },
     // Site oficial com catálogo por linha verificado; busca por código pendente.
     "Motorfix":      { url: "https://www.motorfix.com.br/", busca: false },
     // Domínio consta no catálogo da marca; catálogo online não verificado.
-    "Original Filter": { url: "https://www.originalfilter.com/", busca: false },
+    "Original Filter": { url: "https://catalogoexpresso.com.br/original-filter/", busca: false },
     // Domínio divulgado nos canais oficiais da marca; busca pendente.
     "Turbo Filtros": { url: "https://www.filtrosturbo.com.br/", busca: false },
     // E-catálogo oficial de referências cruzadas verificado.
-    "Hifi Filter":   { url: "https://catalog.hifi-filter.com/en-GB/product-compatible", busca: false },
+    "Hifi Filter":   { url: "https://catalog.hifi-filter.com/en-GB", busca: false },
     // Domínio consta no catálogo da marca; busca online não verificada.
-    "Filtros Brasil": { url: "https://www.filtrosbrasil.com.br/", busca: false }
+    "Filtros Brasil": { url: "https://www.filtrosbrasil.com.br/", busca: false },
+    // Conversor oficial Parker/Racor (lista do Lucas, 2026-12-12).
+    "Parker":        { url: "https://www.racor.com.br/conv.aspx", busca: false },
+    "Racor":         { url: "https://www.racor.com.br/conv.aspx", busca: false }
   };
 
   // Logo de cada marca principal EMBUTIDA como data URI base64 neste
