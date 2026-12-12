@@ -579,7 +579,18 @@ async function removerFonte(fonte){if(!confirm("Remover "+fonte+" da base?"))ret
   const r=await (await fetch("/api/fontes/remover",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({fonte})})).json();
   toast(r.erro||"Planilha removida ✓");renderFontes();atualizarStats();}
-function atualizarStats(){fetch("/api/stats").then(r=>r.json()).then(s=>{
+async function atualizarStats(){
+  const cfg=window.FILTROSMART_SUPABASE||{};
+  if(cfg.url){try{
+    const h={apikey:cfg.anonKey,Authorization:"Bearer "+cfg.anonKey,Prefer:"count=exact",Range:"0-0"};
+    const d=await fetchOriginal(cfg.url+"/rest/v1/declaracoes?select=id",{headers:h});
+    const m=await fetchOriginal(cfg.url+"/rest/v1/membros?select=codigo_norm",{headers:h});
+    const total=r=>parseInt((r.headers.get("content-range")||"0/0").split("/")[1])||0;
+    $("st-codigos").textContent=total(m).toLocaleString("pt-BR");
+    $("st-decl").textContent=total(d).toLocaleString("pt-BR");
+    $("st-marcas").textContent="–"; return;
+  }catch(e){}}
+  fetch("/api/stats").then(r=>r.json()).then(s=>{
   $("st-codigos").textContent=s.codigos.toLocaleString("pt-BR");
   $("st-marcas").textContent=s.marcas.toLocaleString("pt-BR");
   $("st-decl").textContent=s.declaracoes.toLocaleString("pt-BR");});}
