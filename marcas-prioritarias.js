@@ -253,6 +253,139 @@
     return canonica ? (LOGOS[canonica] || null) : null;
   }
 
+
+  // Apaga SÓ o histórico de buscas deste aparelho (chave "historico" do
+  // localStorage). Favoritos, pedidos e a base não são tocados.
+  // Recebe um storage com getItem/removeItem (localStorage no navegador,
+  // stub nos testes) e devolve quantos itens foram apagados.
+  function limparHistorico(storage) {
+    if (!storage || typeof storage.removeItem !== "function") return 0;
+    var quantos = 0;
+    try {
+      var lista = JSON.parse(storage.getItem("historico") || "[]");
+      quantos = Array.isArray(lista) ? lista.length : 0;
+    } catch (e) { quantos = 0; }
+    storage.removeItem("historico");
+    return quantos;
+  }
+
+  // Letras/números que se confundem na leitura do código impresso no
+  // filtro (O x 0, I/L x 1, S x 5, B x 8, Z x 2, G x 6). Só para ACHAR
+  // parecido na base; o código exibido é sempre o código real da base.
+  function dobraConfusao(codigoNorm) {
+    return String(codigoNorm || "")
+      .replace(/O/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5")
+      .replace(/B/g, "8").replace(/Z/g, "2").replace(/G/g, "6");
+  }
+
+  function distanciaEdicao(a, b) {
+    var m = a.length, n = b.length;
+    if (Math.abs(m - n) > 2) return 99;
+    var anterior = [], atual = [], i, j;
+    for (j = 0; j <= n; j++) anterior[j] = j;
+    for (i = 1; i <= m; i++) {
+      atual[0] = i;
+      for (j = 1; j <= n; j++) {
+        atual[j] = Math.min(
+          anterior[j] + 1, atual[j - 1] + 1,
+          anterior[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      var troca = anterior; anterior = atual; atual = troca;
+    }
+    return anterior[n];
+  }
+
+  function prefixoComum(a, b) {
+    var i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    return i;
+  }
+  function sufixoComum(a, b) {
+    var i = 0;
+    while (i < a.length && i < b.length &&
+           a[a.length - 1 - i] === b[b.length - 1 - i]) i++;
+    return i;
+  }
+
+  // Candidatos PARECIDOS que já existem na base, para quando o código
+  // pesquisado não está nela (ex.: digitou PSL284, a base tem PSL283).
+  // Isto NÃO declara equivalência: devolve marca+código reais da base
+  // com o motivo da semelhança, para a pessoa conferir se é o mesmo
+  // filtro. Código interno de planilha nunca entra; o código exato
+  // também não (se estivesse na base, a busca normal já teria achado).
+  // itens: [{marca, codigo, papel}]. limite padrão 8.
+  function candidatosParecidos(codigo, itens, limite) {
+    var alvo = normCodigo(codigo);
+    if (alvo.length < 3 || !Array.isArray(itens)) return [];
+    var alvoDobra = dobraConfusao(alvo);
+    var digitosAlvo = alvo.replace(/[^0-9]/g, "");
+    var vistos = new Set(), achados = [];
+    itens.forEach(function (item) {
+      if (!item) return;
+      // Checagem barata de código interno antes de qualquer conta: a
+      // lista da base tem ~200 mil itens e isto roda no celular.
+      if (item.papel === "interno" ||
+          String(item.marca || "").toUpperCase().indexOf("INTERNO") >= 0) return;
+      var cod = item.norm || normCodigo(item.codigo);
+      if (!cod || cod === alvo) return;
+      // Restante da regra de interno: HF+dígitos só na Hifi.
+      if (/^HF\d+$/.test(cod) &&
+          String(item.marca || "").toUpperCase().indexOf("HIFI") >= 0) return;
+      var pontos = 0, motivo = "";
+      var dobra = dobraConfusao(cod);
+      if (dobra === alvoDobra) {
+        pontos = 100; motivo = "mesmo código, letra/número parecido (ex.: O x 0)";
+      } else if (cod.indexOf(alvo) === 0 || alvo.indexOf(cod) === 0) {
+        // Um é o começo do outro: faltou/sobrou caractere no fim.
+        if (Math.min(cod.length, alvo.length) >= 4) {
+          pontos = 90 - Math.abs(cod.length - alvo.length) * 5;
+          motivo = "começa igual, muda o final";
+        }
+      } else if (cod.indexOf(alvo) > 0 || alvo.indexOf(cod) > 0) {
+        if (Math.min(cod.length, alvo.length) >= 4) {
+          pontos = 78; motivo = "um código está dentro do outro";
+        }
+      }
+      if (!pontos) {
+        var pref = prefixoComum(alvo, cod), suf = sufixoComum(alvo, cod);
+        var digitos = cod.replace(/[^0-9]/g, "");
+        // Mesmos números só conta com número comprido o bastante:
+        // "090" sozinho casaria com meio catálogo (HS090GN não tem
+        // parecido de verdade na base e a tela diz isso honestamente).
+        if (digitos === digitosAlvo &&
+            (digitosAlvo.length >= 4 || (digitosAlvo.length >= 3 && pref >= 2))) {
+          pontos = 72; motivo = "mesmos números, letras diferentes";
+        } else if (Math.abs(cod.length - alvo.length) <= 2 &&
+                   (cod[0] === alvo[0] || pref >= 2 || suf >= 3)) {
+          var dist = distanciaEdicao(alvo, cod);
+          var razao = 1 - dist / Math.max(alvo.length, cod.length);
+          if (dist <= 2 && razao >= 0.72) {
+            pontos = Math.round(55 + razao * 30);
+            motivo = dist === 1 ? "difere em 1 caractere" : "difere em 2 caracteres";
+          }
+        }
+        if (!pontos && pref >= 4) { pontos = 58 + pref; motivo = "mesmo começo de código"; }
+        if (!pontos && suf >= 4) { pontos = 56 + suf; motivo = "mesmo final de código"; }
+      }
+      if (pontos < 55) return;
+      var chave = normalizarMarca(item.marca) + "|" + cod;
+      if (vistos.has(chave)) return;
+      vistos.add(chave);
+      achados.push({
+        marca: String(item.marca || "").trim(),
+        codigo: String(item.codigo || "").trim(),
+        motivo: motivo,
+        pontos: pontos
+      });
+    });
+    achados.sort(function (a, b) {
+      return b.pontos - a.pontos ||
+        a.marca.localeCompare(b.marca, "pt-BR") ||
+        a.codigo.localeCompare(b.codigo, "pt-BR", { numeric: true });
+    });
+    return achados.slice(0, limite || 8);
+  }
+
   var api = {
     MARCAS_PRINCIPAIS: MARCAS_PRINCIPAIS,
     LOGOS: LOGOS,
@@ -266,7 +399,9 @@
     organizarGrupos: organizarGrupos,
     gruposVisiveis: gruposVisiveis,
     itensConfirmacao: itensConfirmacao,
-    linkOficial: linkOficial
+    linkOficial: linkOficial,
+    limparHistorico: limparHistorico,
+    candidatosParecidos: candidatosParecidos
   };
   global.FiltroSmartMarcas = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -131,6 +131,21 @@
     display:flex;justify-content:space-between;gap:14px;align-items:center;box-shadow:0 8px 24px #12365e14;min-height:64px}
   .item b{font-size:20px}.item small{color:var(--mut);display:block;margin-top:3px;line-height:1.45}
   .painel-titulo{color:#fff;font-size:24px;margin:4px 0 14px}
+  .painel-cabeca{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .painel-cabeca .painel-titulo{margin:4px 0;flex:1;min-width:140px}
+  .btn-apagar-historico{min-height:48px;padding:12px 18px;border-radius:13px;font-size:15px;
+    font-weight:800;background:#fff;color:#b42318;border:1px solid #f0b8b2;cursor:pointer}
+  .ia-card{margin-top:14px;text-align:left}
+  .ia-card h3{font-size:19px;margin-bottom:6px}
+  .ia-card p{color:#44566c;font-size:14px;line-height:1.55;margin:6px 0}
+  .ia-lista{display:grid;gap:9px;margin-top:10px}
+  .ia-item{width:100%;text-align:left;background:#f4f9ff;border:1px solid var(--line);
+    border-radius:13px;padding:13px 15px;color:var(--ink);min-height:52px}
+  .ia-item b{font-size:16px;text-transform:uppercase;overflow-wrap:anywhere}
+  .ia-item small{display:block;color:#5b6b7d;margin-top:2px;line-height:1.45;overflow-wrap:anywhere}
+  .ia-fonte{font-size:12px;color:#075fb8;overflow-wrap:anywhere}
+  .ia-aviso{background:#fff7e0;border:1px solid #f2cf7e;color:#7a4a00;border-radius:12px;
+    padding:11px 13px;font-size:13px;line-height:1.5;margin-top:10px}
   .admin-busca{display:flex;flex-direction:column;gap:11px}
   .admin-busca input,.arquivo input{padding:15px;border-radius:13px;border:1px solid var(--line);background:#fff;
     color:var(--ink);font-size:17px;width:100%}
@@ -222,7 +237,11 @@
 
   <section id="painel-resultado"><div class="card vazio">🔍<br><b>Digite um código para começar</b><br>Vale código Tecfil, Wega, Mahle, Mann, Fleetguard, Donaldson, OEM…</div></section>
   <section id="painel-favoritos" hidden><h2 class="painel-titulo">♡ Favoritos</h2><div class="lista" id="lista-favoritos"></div></section>
-  <section id="painel-historico" hidden><h2 class="painel-titulo">◷ Histórico</h2><div class="lista" id="lista-historico"></div></section>
+  <section id="painel-historico" hidden>
+    <div class="painel-cabeca"><h2 class="painel-titulo">◷ Histórico</h2>
+      <button type="button" class="btn-apagar-historico" id="btn-apagar-historico"
+        onclick="apagarHistorico()">🗑 Apagar histórico</button></div>
+    <div class="lista" id="lista-historico"></div></section>
   <section id="painel-aplicacoes" hidden>
     <div class="card vazio">🚗<br><b>Aplicações por veículo</b><br>
     A busca por veículo/aplicação ainda está em preparação. Por enquanto, digite o código do filtro que a gente mostra os similares na hora.
@@ -270,7 +289,7 @@
 <script>
 // Versão online: a base inteira (base.json.gz, ~1 MB) carrega no navegador
 // e a busca roda local — abre de qualquer lugar, sem servidor ligado.
-let BASE=null, INDICE=new Map();
+let BASE=null, INDICE=new Map(), CODIGOS_BASE=[];
 const normJs=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 const PAPEIS=["base","concorrente","OEM","kit","interno"];
 async function carregarBase(){
@@ -281,6 +300,13 @@ async function carregarBase(){
   BASE.decl.forEach((d,i)=>{ for(const m of BASE.membros[i]){
     const k=normJs(m[1]); if(!INDICE.has(k)) INDICE.set(k,[]);
     if(!INDICE.get(k).includes(i)) INDICE.get(k).push(i); }});
+  // Lista única marca+código da base, para a IA achar PARECIDOS reais
+  // dentro do app quando o código pesquisado não está na base.
+  const vistosBase=new Set(); CODIGOS_BASE=[];
+  for(const membros of BASE.membros) for(const m of membros){
+    const marca=BASE.marcas[m[0]], chave=marca+"|"+normJs(m[1]);
+    if(vistosBase.has(chave)) continue; vistosBase.add(chave);
+    CODIGOS_BASE.push({marca,codigo:m[1],papel:PAPEIS[m[2]],norm:normJs(m[1])});}
   return BASE;
 }
 function buscarLocal(codigo){
@@ -302,6 +328,9 @@ const fetchOriginal=window.fetch.bind(window);
 window.fetch=async(url,opts)=>{
   const u=String(url);
   if(!u.startsWith("/api/")) return fetchOriginal(url,opts);
+  // /api/ia é função serverless de verdade na Vercel: passa direto,
+  // sem cair nas rotas simuladas aqui do navegador.
+  if(u.startsWith("/api/ia")) return fetchOriginal(url,opts);
   await carregarBase();
   const json=obj=>new Response(JSON.stringify(obj),{headers:{"Content-Type":"application/json"}});
   const params=new URLSearchParams(u.split("?")[1]||"");
@@ -342,7 +371,6 @@ window.fetch=async(url,opts)=>{
     const cont={};BASE.decl.forEach(d=>cont[BASE.fontes[d[4]]]=(cont[BASE.fontes[d[4]]]||0)+1);
     return json({fontes:Object.entries(cont).map(([fonte,declaracoes])=>({fonte,declaracoes}))});
   }
-  if(u.startsWith("/api/internet")) return json({resultados:[],candidatos:[]});
   if(u.startsWith("/api/pedido")){
     const pedido=JSON.parse(opts.body);
     const lista=JSON.parse(localStorage.getItem("pedidos")||"[]");
@@ -518,9 +546,19 @@ function aba(nome){
 function guardar(chave,item){let l=JSON.parse(localStorage.getItem(chave)||"[]");
   l=[item,...l.filter(x=>x.codigo!==item.codigo)].slice(0,40);localStorage.setItem(chave,JSON.stringify(l));}
 function renderLista(chave){const l=JSON.parse(localStorage.getItem(chave)||"[]");
+  if(chave==="historico"){const btn=$("btn-apagar-historico"); if(btn)btn.hidden=!l.length;}
   $("lista-"+chave).innerHTML=l.length?l.map(x=>`<div class="item" onclick="ir('${esc(x.codigo)}')">
     <div><b>${esc(x.codigo)}</b><small>${esc(x.resumo||"")}</small></div><span>›</span></div>`).join("")
-    :`<div class="vazio">Nada aqui ainda.</div>`;}
+    :(chave==="historico"
+      ?`<div class="card vazio">◷<br><b>Histórico vazio</b><br>As buscas que você fizer aparecem aqui, só neste aparelho.</div>`
+      :`<div class="vazio">Nada aqui ainda.</div>`);}
+function apagarHistorico(){
+  const l=JSON.parse(localStorage.getItem("historico")||"[]");
+  if(!l.length){toast("Histórico já está vazio");return}
+  if(!confirm("Apagar o histórico de buscas deste aparelho?\nFavoritos não são apagados."))return;
+  window.FiltroSmartMarcas.limparHistorico(localStorage);
+  renderLista("historico");
+  toast("Histórico apagado ✓");}
 function ir(codigo){$("q").value=codigo;aba("resultado");buscar();window.scrollTo({top:0,behavior:"smooth"})}
 async function buscar(){
   const codigo=$("q").value.trim(); if(!codigo)return;
@@ -530,8 +568,9 @@ async function buscar(){
   if(!r.encontrado){
     $("painel-resultado").innerHTML=`<div class="card vazio">🤔<br><b>${esc(codigo.toUpperCase())} ainda não está na base</b><br>
       Não vamos inventar um similar. Peça a investigação que a gente confere nos catálogos dos fabricantes.
-      ${r.sugestoes.length?`<div class="atalhos" style="justify-content:center">${r.sugestoes.map(s=>
-        `<button onclick="ir('${esc(s.codigo)}')">${esc(s.marca)} ${esc(s.codigo)}</button>`).join("")}</div>`:""}
+      ${(r.sugestoes||[]).length?`<div class="atalhos" style="justify-content:center">${r.sugestoes.map(s=>{
+        const cod=typeof s==="string"?s:s.codigo, mar=typeof s==="string"?"":(s.marca||"");
+        return `<button onclick="ir('${esc(cod)}')">${esc((mar+" "+cod).trim())}</button>`;}).join("")}</div>`:""}
       <div class="acoes"><button class="roxo" onclick="pesquisarIA('${esc(codigo.toUpperCase())}')">🤖 IA: pesquisar na internet</button></div>
       <div id="ia-resultado" style="text-align:left"></div>
       <form class="pedido" onsubmit="pedir(event)">
@@ -728,26 +767,69 @@ async function naoBateSelecionado(){
   }
 }
 async function pesquisarIA(codigo){
-  const alvo=$("ia-resultado"); alvo.innerHTML='<div class="vazio">🤖 Pesquisando na internet…</div>';
-  const r=await (await fetch("/api/internet?codigo="+encodeURIComponent(codigo))).json();
-  const buscas=[["Google","https://www.google.com/search?q="],["Bing","https://www.bing.com/search?q="],
-    ["Catálogo Tecfil","https://www.google.com/search?q=site:tecfil.com.br+"],
-    ["Catálogo Wega","https://www.google.com/search?q=site:wegamotors.com+"],
-    ["Catálogo Mann","https://www.google.com/search?q=site:mann-filter.com+"]];
-  const links=`<div class="atalhos">${buscas.map(([n,u])=>
-    `<button onclick="window.open('${u}${encodeURIComponent('"'+codigo+'" filtro equivalente')}','_blank')">${n} ↗</button>`).join("")}</div>`;
-  if(r.erro||!r.resultados.length){
-    alvo.innerHTML=`<div class="card" style="margin-top:14px"><b>🤖 IA investigadora</b>
-      <p style="color:#5b6b7d;margin:8px 0">Não achei resultado direto citando ${esc(codigo)} agora.
-      Abra a busca nos catálogos:</p>${links}</div>`;return;}
-  alvo.innerHTML=`<div class="card" style="margin-top:14px">
-    <div class="topo"><b style="font-size:19px">🤖 IA investigadora — o que a internet diz</b>
-    <span class="selo" style="background:#fff0c2;color:#9a4b00;border-color:#f2cf7e">não confirmado · confira a fonte</span></div>
-    ${r.candidatos.length?`<div class="linhas">${linhasHtml(r.candidatos.map(g=>({marca:g.marca,codigos:g.codigos.map(c=>({codigo:c}))})))}</div>`:""}
-    <div class="lista" style="margin-top:14px">${r.resultados.map(x=>`
-      <div class="item" onclick="window.open('${esc(x.link)}','_blank')"><div><b style="font-size:16px">${esc(x.titulo)}</b>
-      <small>${esc(x.trecho.slice(0,220))}</small><small style="color:#075fb8">${esc(x.link.slice(0,80))}</small></div><span>↗</span></div>`).join("")}</div>
-    ${links}</div>`;
+  // Resultado DENTRO do app, em card: nada de abrir Google/catálogo em
+  // outra página para o cliente, e nada de inventar similar.
+  const alvo=$("ia-resultado"); if(!alvo) return;
+  alvo.innerHTML='<div class="vazio">🤖 Pesquisando… primeiro na base, depois na internet.</div>';
+  alvo.scrollIntoView({behavior:"smooth",block:"nearest"});
+  const FM=window.FiltroSmartMarcas;
+  // Camada garantida, sem chave: parecidos REAIS da própria base
+  // (código parcial, letra/número confundido, 1-2 caracteres de
+  // diferença). Parecido não é equivalência declarada.
+  let parecidos=[];
+  try{ await carregarBase(); parecidos=FM.candidatosParecidos(codigo,CODIGOS_BASE,8); }
+  catch(e){ parecidos=[]; }
+  const blocoBase=parecidos.length
+    ? `<h3>🔎 Parecidos na base</h3>
+       <p>Estes códigos <b>existem na base</b> e são parecidos com ${esc(codigo)}.
+       Parecido <b>não quer dizer equivalente</b>: toque para ver os similares
+       dele e confira se é o mesmo filtro antes de vender.</p>
+       <div class="ia-lista">${parecidos.map(x=>`
+         <button type="button" class="ia-item" onclick="ir('${esc(x.codigo)}')">
+           <b>${esc(x.marca)} ${esc(x.codigo)}</b>
+           <small>${esc(x.motivo)} · ver similares deste código ›</small>
+         </button>`).join("")}</div>`
+    : `<h3>🔎 Parecidos na base</h3>
+       <p>Não achei nenhum código parecido com ${esc(codigo)} na base.
+       Não vamos inventar um similar.</p>`;
+  // Camada IA internet (função serverless /api/ia): só candidato com
+  // fonte; sem chave cadastrada na Vercel, aviso honesto.
+  let blocoIa="";
+  try{
+    const resp=await fetchOriginal("/api/ia",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({codigo})});
+    const r=await resp.json();
+    if(!resp.ok||r.erro) throw new Error(r.erro||("HTTP "+resp.status));
+    if(!r.configurada){
+      blocoIa=`<div class="ia-aviso">🤖 ${esc(r.aviso||"A IA de internet ainda não está ligada.")}
+        Enquanto isso, valem os parecidos da base acima e o
+        <b>Pedir investigação</b> abaixo.</div>`;
+    }else if((r.candidatos||[]).length){
+      blocoIa=`<h3 style="margin-top:18px">🌐 Candidatos da internet</h3>
+        <p>${esc(r.aviso||"Candidato encontrado na internet, ainda não confirmado na base.")}</p>
+        <div class="ia-lista">${r.candidatos.map(x=>`
+          <div class="ia-item">
+            <b>${esc(x.marca)} ${esc(x.codigo)}</b>
+            ${x.trecho?`<small>${esc(x.trecho)}</small>`:""}
+            <small>Fonte: <a class="ia-fonte" href="${esc(x.fonte)}" target="_blank" rel="noopener noreferrer">${esc(x.fonte)}</a></small>
+          </div>`).join("")}</div>
+        <p style="font-size:12px">O link da fonte só abre se você tocar nele.
+        Candidato da internet <b>não entra na base sozinho</b>: confira no
+        catálogo e peça a investigação para o dono cadastrar.</p>`;
+    }else{
+      blocoIa=`<div class="ia-aviso">🤖 ${esc(r.aviso||"A IA pesquisou e não achou candidato com fonte para esse código.")}
+        Peça a investigação abaixo que a gente confere nos catálogos.</div>`;
+    }
+  }catch(e){
+    blocoIa=`<div class="ia-aviso">🤖 A IA de internet não respondeu agora
+      (ela roda na Vercel, em /api/ia). Valem os parecidos da base acima
+      e o <b>Pedir investigação</b> abaixo.</div>`;
+  }
+  alvo.innerHTML=`<div class="card ia-card">
+    <div class="topo"><b style="font-size:19px">🤖 IA investigadora — ${esc(codigo)}</b>
+    <span class="selo" style="background:#fff0c2;color:#9a4b00;border-color:#f2cf7e">não confirmado · confira antes de vender</span></div>
+    ${blocoBase}${blocoIa}</div>`;
 }
 async function pedir(ev){ev.preventDefault();const f=new FormData(ev.target);
   await fetch("/api/pedido",{method:"POST",headers:{"Content-Type":"application/json"},
