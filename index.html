@@ -310,7 +310,22 @@ async function carregarBase(){
   return BASE;
 }
 function buscarLocal(codigo){
-  const alvo=normJs(codigo), ids=(INDICE.get(alvo)||[]).slice(0,12);
+  const alvo=normJs(codigo);
+  // Unifica: segue os codigos achados para outras declaracoes (mesmo
+  // filtro em planilhas diferentes) ate fechar, max 60 declaracoes.
+  const vistos=new Set(), ids=[]; let fila=[alvo];
+  for(let rodada=0;rodada<2&&fila.length;rodada++){
+    const nova=[];
+    while(fila.length&&ids.length<20){
+      const cod=fila.shift();
+      for(const i of (INDICE.get(cod)||[])){
+        if(vistos.has(i)) continue; vistos.add(i); ids.push(i);
+        for(const m of BASE.membros[i]){const k=normJs(m[1]);
+          if(k.length>=4&&!nova.includes(k)) nova.push(k);}
+      }
+    }
+    fila=nova;
+  }
   if(!ids.length){
     const sug=[...INDICE.keys()].filter(k=>k.startsWith(alvo.slice(0,Math.max(3,alvo.length-1)))).slice(0,8);
     return {encontrado:false,codigo,sugestoes:sug};
@@ -390,8 +405,19 @@ window.fetch=async(url,opts)=>{
 };
 async function buscarNuvem(codigo,cfg){
   const alvo=normJs(codigo), h={apikey:cfg.anonKey,Authorization:"Bearer "+cfg.anonKey};
-  const ms=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?codigo_norm=eq.${alvo}&select=declaracao_id&limit=50`,{headers:h})).json();
-  const ids=[...new Set(ms.map(m=>m.declaracao_id))].slice(0,12);
+  // Unifica entre planilhas: segue cada codigo achado para outras
+  // declaracoes ate fechar (max 3 rodadas / 60 declaracoes).
+  const ids=[], vistos=new Set(), fila=[alvo], codigosVistos=new Set([alvo]);
+  for(let rodada=0;rodada<2&&fila.length&&ids.length<20;rodada++){
+    const lote=fila.splice(0,40);
+    const ms=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?codigo_norm=in.(${lote.join(",")})&select=declaracao_id&limit=500`,{headers:h})).json();
+    const novos=[...new Set(ms.map(m=>m.declaracao_id))].filter(id=>!vistos.has(id));
+    if(!novos.length) break;
+    novos.forEach(id=>{vistos.add(id);ids.push(id);});
+    const mem=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?declaracao_id=in.(${novos.join(",")})&select=codigo_norm&limit=1000`,{headers:h})).json();
+    for(const m of mem){const k=m.codigo_norm;
+      if(k&&k.length>=4&&!codigosVistos.has(k)){codigosVistos.add(k);fila.push(k);}}
+  }
   if(!ids.length) return {encontrado:false,codigo,sugestoes:[]};
   const decl=await (await fetchOriginal(`${cfg.url}/rest/v1/declaracoes?id=in.(${ids.join(",")})&select=*`,{headers:h})).json();
   const todos=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?declaracao_id=in.(${ids.join(",")})&select=*`,{headers:h})).json();
@@ -596,8 +622,9 @@ async function buscar(){
     expandido:false,selecionado:null};
   ultimo.grupos=grupos;
   renderResultado();
-  const totalCodigos=grupos.reduce((n,g)=>n+g.codigos.length,0);
-  if(totalCodigos<=3) pesquisarIA(codigo.toUpperCase());
+  // Cruzamento sempre: completa o resultado com o que falta nos
+  // catálogos oficiais (ex.: Motorfix fora da planilha).
+  pesquisarIA(codigo.toUpperCase());
 }
 function statusSelo(marca,codigo){
   // Selo de status (não é botão): verde = há catálogo oficial cadastrado;
@@ -780,7 +807,7 @@ async function pesquisarIA(codigo){
   // (código parcial, letra/número confundido, 1-2 caracteres de
   // diferença). Parecido não é equivalência declarada.
   let parecidos=[];
-  try{ await carregarBase(); parecidos=FM.candidatosParecidos(codigo,CODIGOS_BASE,8); }
+  try{ await carregarBase(); parecidos=FM.candidatosParecidos(codigo,CODIGOS_BASE,12); }
   catch(e){ parecidos=[]; }
   const blocoBase=parecidos.length
     ? `<details style="margin-top:18px"><summary style="cursor:pointer;font-weight:700">🔎 Parecidos na base (${parecidos.length}) — só se foi erro de digitação</summary><h3>🔎 Parecidos na base</h3>
