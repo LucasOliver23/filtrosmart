@@ -688,9 +688,11 @@ async function buscar(){
     expandido:false,mostrarInternacionais:consultadoIntl,selecionado:null};
   ultimo.grupos=grupos;
   renderResultado();
-  // Cruzamento sempre: completa o resultado com o que falta nos
-  // catálogos oficiais (ex.: Motorfix fora da planilha).
-  pesquisarIA(codigo.toUpperCase());
+  // Achou na base: IA/cruzamento NÃO roda sozinho (tela longa e
+  // confusa); fica só o botão discreto "Buscar mais nos catálogos".
+  // Só pendente (sem similar na Base Mestra) ativa automático.
+  if(r.declaracoes.every(d=>String(d.fonte||"").startsWith("pendente-")))
+    pesquisarIA(codigo.toUpperCase());
 }
 function linhasHtml(grupos){
   // Código interno de planilha (ex.: Hifi HF050850) nunca vira linha,
@@ -792,7 +794,7 @@ function renderResultado(){
       <button type="button" class="verde" onclick="compartilhar()">Compartilhar no WhatsApp</button>
       <button type="button" class="escuro" onclick="favoritar()">★ Favoritar</button>
       <button type="button" class="escuro" style="grid-column:1/-1" onclick="copiarTudo()">⧉ Copiar similares</button>
-      <button type="button" class="roxo" onclick="pesquisarIA('${esc(codigo.toUpperCase())}')">◎ IA: buscar mais na internet <span>›</span></button>
+      <button type="button" class="roxo" onclick="pesquisarIA('${esc(codigo.toUpperCase())}')">Buscar mais nos catálogos <span>›</span></button>
     </div>
     <div id="ia-resultado"></div>
     <section class="confirmacao" aria-label="Confirmar no catálogo oficial">
