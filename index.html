@@ -25,6 +25,7 @@
   .engrenagem{flex:0 0 auto;width:52px;height:52px;border-radius:50%;border:1px solid #ffffff33;
     background:#ffffff14;color:#fff;font-size:27px;display:grid;place-items:center}
   .stats{display:flex;gap:8px}
+  .stats[hidden]{display:none!important}
   .stat{background:#ffffff14;border:1px solid #ffffff2b;border-radius:13px;padding:7px 12px;text-align:center}
   .stat b{font-size:17px;color:#5eead4;display:block}.stat small{color:#c7dcf5;font-size:10px;text-transform:uppercase}
   main{max-width:920px;margin:0 auto;padding:14px 14px 118px;position:relative}
@@ -232,7 +233,7 @@
       <div class="stat"><b id="st-marcas">–</b><small>marcas</small></div>
       <div class="stat"><b id="st-decl">–</b><small>catálogos</small></div>
     </div>
-    <button class="engrenagem" onclick="aba('planilhas')" aria-label="Área do dono e configurações" title="Área do dono">⚙</button>
+    <button class="engrenagem" onclick="aba('planilhas')" aria-label="Acesso" title="Acesso">⚙</button>
   </div>
 </header>
 <main>
@@ -267,14 +268,20 @@
   </section>
 <section id="painel-planilhas" hidden>
     <div class="card" id="admin-login">
-      <h3 style="font-size:21px;margin-bottom:6px">🔒 Área do dono</h3>
-      <p style="color:#5b6b7d;margin-bottom:16px">As planilhas e o banco de dados ficam só com você.
-      Quem usa nos tablets só pesquisa — não vê nem altera a base.</p>
+      <h3 style="font-size:21px;margin-bottom:6px">🔒 Acesso restrito</h3>
+      <p style="color:#5b6b7d;margin-bottom:16px">Entre para continuar.</p>
       <div class="admin-busca">
-        <input type="email" id="admin-email" placeholder="Seu e-mail" >
-        <input type="password" id="admin-senha" placeholder="Sua senha" >
+        <input type="email" id="admin-email" placeholder="Seu e-mail" autocomplete="username">
+        <input type="password" id="admin-senha" placeholder="Sua senha" autocomplete="current-password">
         <button onclick="entrarAdmin()">Entrar</button>
+        <button type="button" id="btn-google" hidden onclick="entrarGoogle()"
+          style="background:#fff;color:#10233f;border:1px solid var(--line)">Entrar com Google</button>
       </div>
+    </div>
+    <div class="card" id="cliente-area" hidden>
+      <h3 style="font-size:21px;margin-bottom:6px">Sua conta</h3>
+      <p style="color:#5b6b7d;margin-bottom:16px" id="cliente-email"></p>
+      <div class="acoes"><button onclick="sairCliente()">Sair</button></div>
     </div>
     <div class="card" id="admin-area" hidden>
       <h3 style="font-size:21px;margin-bottom:6px">Planilhas da base</h3>
@@ -310,7 +317,7 @@
       <h3 style="font-size:19px;margin:24px 0 6px">⚠ Avisos “o código não bate” e pedidos</h3>
       <p style="color:#5b6b7d;margin-bottom:12px">O que os vendedores flagaram para você revisar na planilha.</p>
       <div id="pedidos" class="lista"></div>
-      <div class="acoes"><button onclick="sairAdmin()">Sair da área do dono</button></div>
+      <div class="acoes"><button onclick="sairAdmin()">Sair</button></div>
     </div>
   </section>
 </main>
@@ -441,12 +448,12 @@ window.fetch=async(url,opts)=>{
   const cfg=window.FILTROSMART_SUPABASE||{};
   const sessao=JSON.parse(localStorage.getItem("fs-admin")||"null");
   if(u.startsWith("/api/fontes/upload")){
-    if(!cfg.url||!sessao) return json({erro:"Entre na área do dono para enviar planilha"});
+    if(!cfg.url||!sessao) return json({erro:"Acesso restrito"});
     try{ return json(await enviarPlanilhaNuvem(opts.body.get("arquivo"),cfg,sessao)); }
     catch(e){ return json({erro:"Não consegui importar: "+e.message}); }
   }
   if(u.startsWith("/api/fontes/remover")){
-    if(!cfg.url||!sessao) return json({erro:"Entre na área do dono para remover"});
+    if(!cfg.url||!sessao) return json({erro:"Acesso restrito"});
     const fonte=JSON.parse(opts.body).fonte;
     const r=await fetchOriginal(`${cfg.url}/rest/v1/declaracoes?fonte=eq.${encodeURIComponent(fonte)}`,
       {method:"DELETE",headers:{apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token}});
@@ -460,7 +467,7 @@ window.fetch=async(url,opts)=>{
         const rows=await (await fetchOriginal(
           `${cfg.url}/rest/v1/declaracoes?select=fonte&order=id&offset=${inicio}&limit=1000`,
           {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token}})).json();
-        if(!Array.isArray(rows)) return json({fontes:[],erro:"Sessão expirada — saia e entre de novo na área do dono"}); rows.forEach(d=>cont[d.fonte]=(cont[d.fonte]||0)+1);
+        if(!Array.isArray(rows)) return json({fontes:[],erro:"Sessão expirada — saia e entre de novo"}); rows.forEach(d=>cont[d.fonte]=(cont[d.fonte]||0)+1);
         if(rows.length<1000) break;
       }
       return json({fontes:Object.entries(cont).map(([fonte,declaracoes])=>({fonte,declaracoes}))});
@@ -693,21 +700,73 @@ function filtroSvg(tipo){
 }
 function limparBusca(){$("q").value="";$("q").focus();}
 function sessaoAdmin(){try{return JSON.parse(localStorage.getItem("fs-admin")||"null")}catch(e){return null}}
+function sessaoCliente(){try{return JSON.parse(localStorage.getItem("fs-cliente")||"null")}catch(e){return null}}
+// Dono x cliente: a trava de verdade e o RLS no Supabase (e-mail do
+// dono nas policies, ver seguranca-acesso.sql). Aqui e so a tela:
+// - config.donoEmail vazio (transicao, antes do SQL): login
+//   e-mail/senha atual continua dono, Google entra so como cliente.
+//   Assim Lucas nao fica trancado fora e cliente nunca vira dono.
+// - donoEmail preenchido: so esse e-mail ve a area completa;
+//   qualquer outro login (Google ou senha) e cliente, so pesquisa.
+function emailDonoConfig(){const cfg=window.FILTROSMART_SUPABASE||{};
+  return String(cfg.donoEmail||"").trim().toLowerCase();}
+function classificarSessao(email,provider){
+  const dono=emailDonoConfig(), e=String(email||"").trim().toLowerCase();
+  if(dono) return e===dono?"dono":"cliente";
+  return provider==="google"?"cliente":"dono";}
+function guardarSessao(token,email,provider){
+  const tipo=classificarSessao(email,provider);
+  localStorage.removeItem(tipo==="dono"?"fs-cliente":"fs-admin");
+  localStorage.setItem(tipo==="dono"?"fs-admin":"fs-cliente",
+    JSON.stringify({token,email,provider:provider||"email"}));
+  return tipo;}
 async function entrarAdmin(){
   const cfg=window.FILTROSMART_SUPABASE||{};
-  if(!cfg.url||!cfg.anonKey){toast("Falta ligar o banco na nuvem (config.js)");return}
+  if(!cfg.url||!cfg.anonKey){toast("Acesso indisponível agora");return}
   const r=await fetch(cfg.url+"/auth/v1/token?grant_type=password",{method:"POST",
     headers:{apikey:cfg.anonKey,"Content-Type":"application/json"},
     body:JSON.stringify({email:$("admin-email").value.trim(),password:$("admin-senha").value})});
   const dados=await r.json();
   if(!r.ok||!dados.access_token){toast("E-mail ou senha não conferem");return}
-  localStorage.setItem("fs-admin",JSON.stringify({token:dados.access_token,email:dados.user.email}));
-  toast("Bem-vindo ✓");visibilidadeStats();atualizarStats();renderFontes();
+  const tipo=guardarSessao(dados.access_token,dados.user.email,"email");
+  $("admin-senha").value="";
+  toast(tipo==="dono"?"Bem-vindo ✓":"Bem-vindo ✓");
+  visibilidadeStats();atualizarStats();renderFontes();
+  if(tipo!=="dono")aba("resultado");
 }
-function sairAdmin(){localStorage.removeItem("fs-admin");visibilidadeStats();renderFontes();toast("Saiu da área do dono");}
+function entrarGoogle(){
+  const cfg=window.FILTROSMART_SUPABASE||{};
+  if(!cfg.url||!cfg.clienteGoogle){toast("Acesso indisponível agora");return}
+  const volta=encodeURIComponent(location.origin+location.pathname);
+  location.href=cfg.url+"/auth/v1/authorize?provider=google&redirect_to="+volta;
+}
+// Volta do Google: Supabase devolve a sessao no # da URL. Le, guarda
+// como cliente (ou dono, se e-mail bater com donoEmail) e limpa a URL.
+async function capturarSessaoGoogle(){
+  const cfg=window.FILTROSMART_SUPABASE||{};
+  const h=new URLSearchParams(location.hash.replace(/^#/,""));
+  const token=h.get("access_token");
+  if(!token||!cfg.url)return;
+  history.replaceState(null,"",location.pathname+location.search);
+  try{
+    const u=await (await fetch(cfg.url+"/auth/v1/user",
+      {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+token}})).json();
+    if(!u||!u.email)return;
+    const tipo=guardarSessao(token,u.email,"google");
+    toast("Bem-vindo ✓");visibilidadeStats();atualizarStats();renderFontes();
+    if(tipo!=="dono")aba("resultado");
+  }catch(e){/* sessao invalida: segue como visitante */}
+}
+function sairAdmin(){localStorage.removeItem("fs-admin");visibilidadeStats();renderFontes();toast("Sessão encerrada");}
+function sairCliente(){localStorage.removeItem("fs-cliente");renderFontes();toast("Sessão encerrada");}
 async function renderFontes(){
-  const logado=!!sessaoAdmin();
-  $("admin-login").hidden=logado; $("admin-area").hidden=!logado;
+  const cfg=window.FILTROSMART_SUPABASE||{};
+  const btnG=$("btn-google"); if(btnG)btnG.hidden=!cfg.clienteGoogle;
+  const logado=!!sessaoAdmin(), cliente=sessaoCliente();
+  $("admin-login").hidden=logado||!!cliente;
+  $("admin-area").hidden=!logado;
+  const ca=$("cliente-area"); if(ca){ca.hidden=logado||!cliente;
+    if(cliente)$("cliente-email").textContent=cliente.email||"";}
   if(!logado) return;
   const r=await (await fetch("/api/fontes")).json();
   $("fontes").innerHTML=r.erro?`<div class="vazio">${esc(r.erro)}</div>`:r.fontes.length?r.fontes.map(f=>`<div class="item"><div><b style="font-size:17px">${esc(f.fonte)}</b>
@@ -828,7 +887,7 @@ async function renderFila(){
 }
 async function decidirFila(id,acao,ref){
   const d=filaItens.get(id); if(!d)return;
-  const {cfg,sessao}=filaHeaders(); if(!sessao){toast("Entre na área do dono");return;}
+  const {cfg,sessao}=filaHeaders(); if(!sessao){toast("Acesso restrito");return;}
   const decisao={v:1,chave:d.chave,indice:d.indice,fonte:d.fonte,
     marca_base:d.marca_base,codigo_base:d.codigo_base,acao,ref:ref||null,
     quando:new Date().toISOString()};
@@ -867,7 +926,7 @@ async function buscarGrupoFila(id){
 }
 async function vincularCodigos(){
   const cfg=window.FILTROSMART_SUPABASE||{}, sessao=sessaoAdmin();
-  if(!cfg.url||!sessao){toast("Entre na área do dono");return}
+  if(!cfg.url||!sessao){toast("Acesso restrito");return}
   const linhas=$("vinculo-codigos").value.split("\n").map(l=>l.trim()).filter(Boolean)
     .map(l=>{const p=l.split(/\s+/);return{marca:p[0].toUpperCase(),codigo:p.slice(1).join(" ")}});
   if(linhas.length<2||linhas.some(x=>!x.codigo)){toast("Escreva pelo menos 2 códigos: MARCA CODIGO");return}
@@ -1312,7 +1371,7 @@ function favoritar(){if(!ultimo?.encontrado)return;
     resumo:(ultimo.grupos||ultimo.declaracoes[0].grupos).slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ")});
   toast("Favoritado ★");}
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter")buscar()});
-visibilidadeStats();atualizarStats();
+visibilidadeStats();atualizarStats();capturarSessaoGoogle();renderFontes();
 </script>
 </body>
 </html>
