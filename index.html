@@ -753,6 +753,30 @@ function limparBusca(){$("q").value="";$("q").focus();}
 function sessaoAdmin(){try{return JSON.parse(localStorage.getItem("fs-admin")||"null")}catch(e){return null}}
 function sessaoCliente(){try{return JSON.parse(localStorage.getItem("fs-cliente")||"null")}catch(e){return null}}
 function temSessao(){return !!(sessaoAdmin()||sessaoCliente())}
+// Historico e favoritos INDIVIDUAIS por conta (2026-12-14): chave
+// "historico:<e-mail>"/"favoritos:<e-mail>" da sessao atual (dono ou
+// cliente). Sem sessao nada e salvo nem mostrado. Quem sai e entra
+// com outro Gmail no mesmo aparelho ve so o dele; voltar ao primeiro
+// mantem o dele intacto. Apagar historico apaga so o da conta atual.
+// Migracao do antigo compartilhado ("historico"/"favoritos" sem dono):
+// na primeira leitura, se houver sessao, o antigo vai para ESSA conta
+// (quem estava logado na atualizacao fica com ele); sem sessao, o
+// antigo e descartado. Nunca aparece para outra conta.
+function emailSessao(){const s=sessaoAdmin()||sessaoCliente();
+  return s&&s.email?String(s.email).trim().toLowerCase():"";}
+function chaveLista(chave){const e=emailSessao();return e?chave+":"+e:null;}
+function migrarListasAntigas(){
+  for(const chave of ["historico","favoritos"]){
+    const antigo=localStorage.getItem(chave); if(antigo===null)continue;
+    localStorage.removeItem(chave);
+    const destino=chaveLista(chave); if(!destino)continue; // sem sessao: descarta
+    try{
+      const velha=JSON.parse(antigo||"[]");
+      const atual=JSON.parse(localStorage.getItem(destino)||"[]");
+      const vistos=new Set(atual.map(x=>x.codigo));
+      const junto=[...atual,...velha.filter(x=>x&&x.codigo&&!vistos.has(x.codigo))].slice(0,40);
+      localStorage.setItem(destino,JSON.stringify(junto));
+    }catch(e){/* antigo ilegivel: descarta */}}}
 // Login obrigatorio: sem sessao (cliente ou dono) a tela de
 // boas-vindas cobre o site e o resto fica inerte; logou, some.
 // Sair volta para ela (renderFontes chama isto a cada mudanca).
@@ -815,6 +839,7 @@ async function entrarAdmin(origem){
   const dados=await r.json();
   if(!r.ok||!dados.access_token){toast("E-mail ou senha não conferem");return}
   const tipo=guardarSessao(dados.access_token,dados.user.email,"email");
+  migrarListasAntigas();
   campoSenha.value="";
   toast(tipo==="dono"?"Bem-vindo ✓":"Bem-vindo ✓");
   visibilidadeStats();atualizarStats();renderFontes();
@@ -839,6 +864,7 @@ async function capturarSessaoGoogle(){
       {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+token}})).json();
     if(!u||!u.email)return;
     const tipo=guardarSessao(token,u.email,"google");
+    migrarListasAntigas();
     toast("Bem-vindo ✓");visibilidadeStats();atualizarStats();renderFontes();
     if(tipo!=="dono")aba("resultado");
   }catch(e){/* sessao invalida: segue como visitante */}
@@ -1079,20 +1105,25 @@ function aba(nome){
   if(nome==="historico")renderLista("historico");
   if(nome==="planilhas")renderFontes();
   window.scrollTo({top:0,behavior:"smooth"});}
-function guardar(chave,item){let l=JSON.parse(localStorage.getItem(chave)||"[]");
-  l=[item,...l.filter(x=>x.codigo!==item.codigo)].slice(0,40);localStorage.setItem(chave,JSON.stringify(l));}
-function renderLista(chave){const l=JSON.parse(localStorage.getItem(chave)||"[]");
+function guardar(chave,item){migrarListasAntigas();
+  const k=chaveLista(chave); if(!k)return; // sem sessao: nao salva
+  let l=JSON.parse(localStorage.getItem(k)||"[]");
+  l=[item,...l.filter(x=>x.codigo!==item.codigo)].slice(0,40);localStorage.setItem(k,JSON.stringify(l));}
+function renderLista(chave){migrarListasAntigas();
+  const k=chaveLista(chave);
+  const l=k?JSON.parse(localStorage.getItem(k)||"[]"):[];
   if(chave==="historico"){const btn=$("btn-apagar-historico"); if(btn)btn.hidden=!l.length;}
   $("lista-"+chave).innerHTML=l.length?l.map(x=>`<div class="item" onclick="ir('${esc(x.codigo)}')">
     <div><b>${esc(x.codigo)}</b><small>${esc(x.resumo||"")}</small></div><span>›</span></div>`).join("")
     :(chave==="historico"
-      ?`<div class="card vazio">◷<br><b>Histórico vazio</b><br>As buscas que você fizer aparecem aqui, só neste aparelho.</div>`
+      ?`<div class="card vazio">◷<br><b>Histórico vazio</b><br>As buscas que você fizer aparecem aqui, só na sua conta.</div>`
       :`<div class="vazio">Nada aqui ainda.</div>`);}
-function apagarHistorico(){
-  const l=JSON.parse(localStorage.getItem("historico")||"[]");
+function apagarHistorico(){migrarListasAntigas();
+  const k=chaveLista("historico");
+  const l=k?JSON.parse(localStorage.getItem(k)||"[]"):[];
   if(!l.length){toast("Histórico já está vazio");return}
-  if(!confirm("Apagar o histórico de buscas deste aparelho?\nFavoritos não são apagados."))return;
-  window.FiltroSmartMarcas.limparHistorico(localStorage);
+  if(!confirm("Apagar o histórico de buscas da sua conta?\nFavoritos não são apagados."))return;
+  if(k)localStorage.removeItem(k); // so o da conta atual
   renderLista("historico");
   toast("Histórico apagado ✓");}
 function ir(codigo){$("q").value=codigo;aba("resultado");buscar();window.scrollTo({top:0,behavior:"smooth"})}
@@ -1459,7 +1490,7 @@ function favoritar(){if(!ultimo?.encontrado)return;
     resumo:(ultimo.grupos||ultimo.declaracoes[0].grupos).slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ")});
   toast("Favoritado ★");}
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter")buscar()});
-atualizarBoasVindas();visibilidadeStats();atualizarStats();capturarSessaoGoogle();renderFontes();
+if(!location.hash.includes("access_token"))migrarListasAntigas();atualizarBoasVindas();visibilidadeStats();atualizarStats();capturarSessaoGoogle();renderFontes();
 </script>
 </body>
 </html>
