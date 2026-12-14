@@ -194,6 +194,23 @@
     .abas button{font-size:14px}
     .resultado-hero{grid-template-columns:84px minmax(0,1fr)}
   }
+  .fila-contadores{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+  .fila-contadores div{background:#eef4ff;border:1px solid var(--line);border-radius:13px;padding:12px;text-align:center}
+  .fila-contadores b{display:block;font-size:24px}.fila-contadores small{color:#5b6b7d;font-weight:700}
+  .fila-busca{display:grid;grid-template-columns:1fr auto;gap:10px;margin:10px 0}
+  .fila-busca input,.fila-busca select{padding:13px;border-radius:12px;border:1px solid var(--line);font-size:16px;min-width:0}
+  .fila-item{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#fff}
+  .fila-item h4{margin:0 0 4px;font-size:18px}.fila-item small{color:#5b6b7d;display:block;margin:2px 0}
+  .fila-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .fila-chips span{background:#f1f5f9;border-radius:999px;padding:4px 9px;font-size:13px;font-weight:700}
+  .fila-candidato{border:1px dashed #93b4e8;background:#f6faff;border-radius:12px;padding:10px;margin:8px 0}
+  .fila-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .fila-acoes button,.fila-pag button{padding:11px 14px;border-radius:11px;border:1px solid var(--line);background:#fff;font-weight:800;cursor:pointer}
+  .fila-acoes button.confirmar{background:#0a7d3b;color:#fff;border-color:#0a7d3b}
+  .fila-acoes button.rejeitar{background:#fff1f1;color:#9b2226}
+  .fila-pag{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:12px 0}
+  .fila-manual{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
+  .fila-manual input{padding:11px;border-radius:11px;border:1px solid var(--line);font-size:16px;min-width:0}
 </style>
 </head>
 <body>
@@ -265,6 +282,24 @@
       <div class="arquivo"><input type="file" id="arquivo" accept=".xlsx,.xlsm">
       <button onclick="enviarPlanilha()">Adicionar</button></div>
       <div id="fontes" class="lista" style="margin-top:18px"></div>
+      <h3 style="font-size:19px;margin:24px 0 6px">🧭 Conflitos e pendências</h3>
+      <p style="color:#5b6b7d;margin-bottom:6px">Linhas que não entraram sozinhas na Base Mestra. Nada some da busca: enquanto você não decide, fica pesquisável. Confirmar coloca no grupo escolhido no próximo ciclo do agente; rejeitar tira da fila e mantém só pesquisável.</p>
+      <div class="fila-contadores">
+        <div><b id="fila-n-pendentes">–</b><small>pendências na fila</small></div>
+        <div><b id="fila-n-conflitos">–</b><small>conflitos</small></div>
+        <div><b id="fila-n-decididos">–</b><small>decididos</small></div>
+      </div>
+      <div class="fila-busca">
+        <input id="fila-q" placeholder="Buscar código, marca ou planilha…" oninput="filaPagina=0;renderFila()">
+        <select id="fila-filtro" onchange="filaPagina=0;renderFila()">
+          <option value="todos">Todos</option><option value="conflito">Só conflitos</option>
+          <option value="pendente">Sem candidato</option><option value="depois">Deixados p/ depois</option>
+        </select>
+      </div>
+      <div id="fila-lista"></div>
+      <div class="fila-pag"><button onclick="filaPagina=Math.max(0,filaPagina-1);renderFila()">‹ Anterior</button>
+        <span id="fila-pagina-info"></span>
+        <button onclick="filaPagina++;renderFila()">Próxima ›</button></div>
       <h3 style="font-size:19px;margin:24px 0 6px">🔗 Vincular códigos (marca/código novo)</h3>
       <p style="color:#5b6b7d;margin-bottom:12px">Lançou um similar novo? Escreva um código por linha no formato MARCA CODIGO
       (ex.: TECFIL PSL999) — todos entram no mesmo grupo e a pesquisa passa a trazer junto.</p>
@@ -678,12 +713,12 @@ async function renderFontes(){
   $("fontes").innerHTML=r.erro?`<div class="vazio">${esc(r.erro)}</div>`:r.fontes.length?r.fontes.map(f=>`<div class="item"><div><b style="font-size:17px">${esc(f.fonte)}</b>
     <small>${f.declaracoes.toLocaleString("pt-BR")} declarações</small></div>
     <button onclick="removerFonte('${esc(f.fonte)}')" style="padding:11px 18px;border-radius:11px;border:1px solid #5c2b2b;background:#2b1215;color:#ff8a8a;font-weight:800;cursor:pointer">Remover</button></div>`).join(""):'<div class="vazio">Nenhuma planilha na base ainda.</div>';
-  renderPedidos();}
+  renderPedidos();renderFila();}
 async function renderPedidos(){
   const cfg=window.FILTROSMART_SUPABASE||{}, sessao=sessaoAdmin();
   if(!cfg.url||!sessao){$("pedidos").innerHTML='<div class="vazio">Entre para ver os avisos.</div>';return}
   try{
-    const rows=await (await fetch(cfg.url+"/rest/v1/pedidos?select=*&order=criado_em.desc&limit=50",
+    const rows=await (await fetch(cfg.url+"/rest/v1/pedidos?select=*&codigo=not.in.(__FILA__,__DECISAO__)&order=criado_em.desc&limit=50",
       {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token}})).json();
     $("pedidos").innerHTML=Array.isArray(rows)&&rows.length?rows.map(x=>`<div class="item"><div>
       <b style="font-size:16px">${esc(x.codigo)}${x.marca?" · "+esc(x.marca):""}</b>
@@ -691,6 +726,100 @@ async function renderPedidos(){
       <small>${x.criado_em?new Date(x.criado_em).toLocaleString("pt-BR"):""}${x.contato?" · "+esc(x.contato):""}</small>
       </div></div>`).join(""):'<div class="vazio">Nenhum aviso ainda. ✓</div>';
   }catch(e){$("pedidos").innerHTML='<div class="vazio">Não consegui carregar os avisos agora.</div>';}
+}
+let filaPagina=0; const filaItens=new Map();
+function filaHeaders(){const cfg=window.FILTROSMART_SUPABASE||{},sessao=sessaoAdmin();
+  return {cfg,sessao,h:{apikey:cfg.anonKey,Authorization:"Bearer "+(sessao?sessao.token:cfg.anonKey)}};}
+async function filaContagem(filtro){
+  const {cfg,h}=filaHeaders();
+  const r=await fetch(cfg.url+"/rest/v1/pedidos?select=id&codigo=eq.__FILA__"+filtro,
+    {headers:{...h,Prefer:"count=exact",Range:"0-0"}});
+  return parseInt((r.headers.get("content-range")||"0/0").split("/")[1])||0;}
+async function renderFila(){
+  const box=$("fila-lista"); if(!box)return;
+  const {cfg,sessao,h}=filaHeaders();
+  if(!cfg.url||!sessao){box.innerHTML='<div class="vazio">Entre para ver conflitos e pendências.</div>';return;}
+  try{
+    const [nPend,nConf]=await Promise.all([filaContagem(""),filaContagem("&marca=eq.conflito")]);
+    $("fila-n-pendentes").textContent=nPend.toLocaleString("pt-BR");
+    $("fila-n-conflitos").textContent=nConf.toLocaleString("pt-BR");
+    // Decididos: ultima decisao por chave (confirmar/rejeitar).
+    let decisoes=[],inicio=0;
+    while(true){const lote=await (await fetch(cfg.url+"/rest/v1/pedidos?select=observacao&codigo=eq.__DECISAO__&order=criado_em.asc&limit=1000&offset="+inicio,{headers:h})).json();
+      if(!Array.isArray(lote))break; decisoes=decisoes.concat(lote); if(lote.length<1000)break; inicio+=1000;}
+    const ultimas=new Map();
+    for(const r of decisoes){try{const d=JSON.parse(r.observacao);if(d.chave)ultimas.set(d.chave,d);}catch(e){}}
+    $("fila-n-decididos").textContent=[...ultimas.values()]
+      .filter(d=>d.acao==="confirmar"||d.acao==="rejeitar").length.toLocaleString("pt-BR");
+    const filtro=$("fila-filtro").value, q=$("fila-q").value.trim().replace(/[,()*]/g," ");
+    let url=cfg.url+"/rest/v1/pedidos?select=id,marca,observacao&codigo=eq.__FILA__&order=id.asc&limit=20&offset="+(filaPagina*20);
+    if(filtro==="conflito")url+="&marca=eq.conflito";
+    if(filtro==="pendente")url+="&marca=neq.conflito";
+    if(filtro==="depois")url+="&observacao=ilike.*%22depois%22%3Atrue*";
+    if(q)url+="&observacao=ilike.*"+encodeURIComponent(q)+"*";
+    const r=await fetch(url,{headers:{...h,Prefer:"count=exact"}});
+    const total=parseInt((r.headers.get("content-range")||"0/0").split("/")[1])||0;
+    const rows=await r.json();
+    if(filaPagina>0&&(!Array.isArray(rows)||!rows.length)){filaPagina--;return renderFila();}
+    $("fila-pagina-info").textContent=total?("Página "+(filaPagina+1)+" de "+Math.ceil(total/20)+" · "+total.toLocaleString("pt-BR")+" itens"):"";
+    filaItens.clear();
+    box.innerHTML=Array.isArray(rows)&&rows.length?rows.map(x=>{
+      let d;try{d=JSON.parse(x.observacao);}catch(e){return "";}
+      filaItens.set(x.id,d);
+      const rotulo=d.destino==="conflito"?"⚠ Conflito":d.destino==="universal"?"Universal":
+        d.destino==="ponte_fraca"?"Ponte fraca":"Pendente";
+      const chips=d.membros.slice(0,30).map(m=>`<span>${esc(m[0])} ${esc(m[1])}</span>`).join("")
+        +(d.membros.length>30?`<span>+${d.membros.length-30}</span>`:"");
+      const candidatos=(d.candidatos||[]).map(c=>`<div class="fila-candidato">
+        <b>Grupo Hifi ${esc(c.ref)}</b>${c.tipo?" · "+esc(c.tipo):""}
+        <small>${esc(c.descricao||"")} · placar ${c.placar}${c.ancora?" · âncora Tecfil/Wega":""}</small>
+        <small>Casou: ${c.casados.map(m=>esc(m[0])+" "+esc(m[1])).join(" · ")}</small>
+        <div class="fila-acoes"><button class="confirmar" onclick="decidirFila(${x.id},'confirmar','${esc(c.ref)}')">✓ Confirmar neste grupo</button></div></div>`).join("");
+      const manual=d.candidatos&&d.candidatos.length?"":`<div class="fila-manual">
+        <input id="fila-manual-${x.id}" placeholder="Código de um filtro do grupo certo (ex.: PSL283)">
+        <button onclick="buscarGrupoFila(${x.id})">Buscar grupo</button></div>
+        <div id="fila-grupos-${x.id}"></div>`;
+      return `<div class="fila-item"><h4>${rotulo} · ${esc(d.marca_base)} ${esc(d.codigo_base)}${d.depois?" · ⏳ depois":""}</h4>
+        <small>${esc(d.fonte)}${d.tipo?" · "+esc(d.tipo):""}${d.descricao?" · "+esc(d.descricao):""}</small>
+        <small>${esc(d.motivo||"")}</small><div class="fila-chips">${chips}</div>
+        ${candidatos}${manual}
+        <div class="fila-acoes">
+          <button class="rejeitar" onclick="decidirFila(${x.id},'rejeitar')">Rejeitar (fica só pesquisável)</button>
+          <button onclick="decidirFila(${x.id},'depois')">Deixar para depois</button>
+        </div></div>`;}).join("")
+      :'<div class="vazio">Nada na fila com esse filtro. ✓ (Se acabou de publicar, rode o agente uma vez para ele gravar a fila.)</div>';
+  }catch(e){box.innerHTML='<div class="vazio">Não consegui carregar a fila agora.</div>';}
+}
+async function decidirFila(id,acao,ref){
+  const d=filaItens.get(id); if(!d)return;
+  const {cfg,sessao}=filaHeaders(); if(!sessao){toast("Entre na área do dono");return;}
+  const decisao={v:1,chave:d.chave,indice:d.indice,fonte:d.fonte,
+    marca_base:d.marca_base,codigo_base:d.codigo_base,acao,ref:ref||null,
+    quando:new Date().toISOString()};
+  const r=await fetch(cfg.url+"/rest/v1/pedidos",{method:"POST",
+    headers:{apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token,"Content-Type":"application/json"},
+    body:JSON.stringify({codigo:"__DECISAO__",marca:acao,contato:d.chave,
+      observacao:JSON.stringify(decisao)})});
+  if(!r.ok){toast("Não consegui salvar a decisão (sessão expirada?)");return;}
+  toast(acao==="confirmar"?"Confirmado ✓ entra no grupo no próximo ciclo do agente":
+        acao==="rejeitar"?"Rejeitado ✓ fica só pesquisável, fora da fila":
+        "Deixado para depois ⏳");
+  renderFila();
+}
+async function buscarGrupoFila(id){
+  const termo=$("fila-manual-"+id).value.trim(); if(!termo){toast("Digite um código do grupo certo");return;}
+  const {cfg,h}=filaHeaders(), norm=normJs(termo), box=$("fila-grupos-"+id);
+  box.innerHTML="<small>Buscando…</small>";
+  try{
+    const mem=await (await fetch(cfg.url+"/rest/v1/membros?select=declaracao_id,marca,codigo&codigo_norm=eq."+norm+"&limit=50",{headers:h})).json();
+    const ids=[...new Set((mem||[]).map(m=>m.declaracao_id))];
+    if(!ids.length){box.innerHTML="<small>Não achei esse código na base.</small>";return;}
+    const decl=await (await fetch(cfg.url+"/rest/v1/declaracoes?select=id,codigo_base,tipo,descricao&id=in.("+ids.join(",")+")&fonte=eq.base-mestra-hifi",{headers:h})).json();
+    box.innerHTML=Array.isArray(decl)&&decl.length?decl.map(d=>`<div class="fila-candidato">
+      <b>Grupo Hifi ${esc(d.codigo_base)}</b>${d.tipo?" · "+esc(d.tipo):""}<small>${esc(d.descricao||"")}</small>
+      <div class="fila-acoes"><button class="confirmar" onclick="decidirFila(${id},'confirmar','${esc(d.codigo_base)}')">✓ Confirmar neste grupo</button></div></div>`).join("")
+      :"<small>Esse código não está em grupo da Base Mestra.</small>";
+  }catch(e){box.innerHTML="<small>Não consegui buscar agora.</small>";}
 }
 async function vincularCodigos(){
   const cfg=window.FILTROSMART_SUPABASE||{}, sessao=sessaoAdmin();
