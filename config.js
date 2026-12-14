@@ -8,5 +8,5 @@ window.FILTROSMART_SUPABASE = {
   // Preencha JUNTO com o SQL, antes de ligar o cliente Google.
   donoEmail: "tygabr25@gmail.com",
   // true so DEPOIS do SQL de seguranca + Google habilitado no Supabase.
-  clienteGoogle: false
+  clienteGoogle: true
 };
