@@ -741,30 +741,61 @@ async function renderFila(){
   if(!cfg.url||!sessao){box.innerHTML='<div class="vazio">Entre para ver conflitos e pendências.</div>';return;}
   try{
     const [nPend,nConf]=await Promise.all([filaContagem(""),filaContagem("&marca=eq.conflito")]);
-    $("fila-n-pendentes").textContent=nPend.toLocaleString("pt-BR");
-    $("fila-n-conflitos").textContent=nConf.toLocaleString("pt-BR");
     // Decididos: ultima decisao por chave (confirmar/rejeitar).
+    // A fila gravada pelo agente e anterior as decisoes novas, entao a
+    // leitura cruza __FILA__ com __DECISAO__: decidido nao volta para a
+    // lista nem para os contadores, mesmo antes do proximo ciclo.
     let decisoes=[],inicio=0;
     while(true){const lote=await (await fetch(cfg.url+"/rest/v1/pedidos?select=observacao&codigo=eq.__DECISAO__&order=criado_em.asc&limit=1000&offset="+inicio,{headers:h})).json();
       if(!Array.isArray(lote))break; decisoes=decisoes.concat(lote); if(lote.length<1000)break; inicio+=1000;}
     const ultimas=new Map();
     for(const r of decisoes){try{const d=JSON.parse(r.observacao);if(d.chave)ultimas.set(d.chave,d);}catch(e){}}
-    $("fila-n-decididos").textContent=[...ultimas.values()]
-      .filter(d=>d.acao==="confirmar"||d.acao==="rejeitar").length.toLocaleString("pt-BR");
+    const decididas=new Set([...ultimas.values()]
+      .filter(d=>d.acao==="confirmar"||d.acao==="rejeitar").map(d=>d.chave));
+    const depoisChaves=new Set([...ultimas.values()]
+      .filter(d=>d.acao==="depois").map(d=>d.chave));
+    $("fila-n-decididos").textContent=decididas.size.toLocaleString("pt-BR");
+    // Quantos decididos ainda estao fisicamente na fila gravada (contato=chave).
+    let aindaNaFila=[];
+    const chavesDec=[...decididas];
+    for(let i=0;i<chavesDec.length;i+=80){
+      const lote=chavesDec.slice(i,i+80)
+        .map(c=>'"'+c.replace(/"/g,"")+'"').join(",");
+      const rr=await (await fetch(cfg.url+"/rest/v1/pedidos?select=marca,contato&codigo=eq.__FILA__&contato=in.("+
+        encodeURIComponent(lote)+")",{headers:h})).json();
+      if(Array.isArray(rr))aindaNaFila=aindaNaFila.concat(rr);}
+    $("fila-n-pendentes").textContent=
+      Math.max(0,nPend-aindaNaFila.length).toLocaleString("pt-BR");
+    $("fila-n-conflitos").textContent=
+      Math.max(0,nConf-aindaNaFila.filter(x=>x.marca==="conflito").length)
+        .toLocaleString("pt-BR");
     const filtro=$("fila-filtro").value, q=$("fila-q").value.trim().replace(/[,()*]/g," ");
-    let url=cfg.url+"/rest/v1/pedidos?select=id,marca,observacao&codigo=eq.__FILA__&order=id.asc&limit=20&offset="+(filaPagina*20);
-    if(filtro==="conflito")url+="&marca=eq.conflito";
-    if(filtro==="pendente")url+="&marca=neq.conflito";
-    if(filtro==="depois")url+="&observacao=ilike.*%22depois%22%3Atrue*";
-    if(q)url+="&observacao=ilike.*"+encodeURIComponent(q)+"*";
-    const r=await fetch(url,{headers:{...h,Prefer:"count=exact"}});
-    const total=parseInt((r.headers.get("content-range")||"0/0").split("/")[1])||0;
-    const rows=await r.json();
-    if(filaPagina>0&&(!Array.isArray(rows)||!rows.length)){filaPagina--;return renderFila();}
+    let baseUrl=cfg.url+"/rest/v1/pedidos?select=id,marca,observacao&codigo=eq.__FILA__&order=id.asc";
+    if(filtro==="conflito")baseUrl+="&marca=eq.conflito";
+    if(filtro==="pendente")baseUrl+="&marca=neq.conflito";
+    if(filtro==="depois")baseUrl+="&observacao=ilike.*%22depois%22%3Atrue*";
+    if(q)baseUrl+="&observacao=ilike.*"+encodeURIComponent(q)+"*";
+    // Busca lotes ate encher a pagina so com itens nao decididos.
+    const rows=[]; let total=0, offset=filaPagina*20, vistos=0;
+    while(rows.length<20){
+      const r=await fetch(baseUrl+"&limit=20&offset="+offset,
+        {headers:{...h,Prefer:"count=exact"}});
+      total=parseInt((r.headers.get("content-range")||"0/0").split("/")[1])||0;
+      const lote=await r.json();
+      if(!Array.isArray(lote)||!lote.length)break;
+      vistos+=lote.length; offset+=lote.length;
+      for(const x of lote){
+        let d;try{d=JSON.parse(x.observacao);}catch(e){continue;}
+        if(decididas.has(d.chave))continue;
+        if(depoisChaves.has(d.chave))d.depois=true;
+        x._d=d; rows.push(x); if(rows.length>=20)break;}
+      if(vistos>=total)break;}
+    total=Math.max(rows.length,total-aindaNaFila.length);
+    if(filaPagina>0&&!rows.length){filaPagina--;return renderFila();}
     $("fila-pagina-info").textContent=total?("Página "+(filaPagina+1)+" de "+Math.ceil(total/20)+" · "+total.toLocaleString("pt-BR")+" itens"):"";
     filaItens.clear();
-    box.innerHTML=Array.isArray(rows)&&rows.length?rows.map(x=>{
-      let d;try{d=JSON.parse(x.observacao);}catch(e){return "";}
+    box.innerHTML=rows.length?rows.map(x=>{
+      const d=x._d; if(!d)return "";
       filaItens.set(x.id,d);
       const rotulo=d.destino==="conflito"?"⚠ Conflito":d.destino==="universal"?"Universal":
         d.destino==="ponte_fraca"?"Ponte fraca":"Pendente";
@@ -801,6 +832,11 @@ async function decidirFila(id,acao,ref){
     body:JSON.stringify({codigo:"__DECISAO__",marca:acao,contato:d.chave,
       observacao:JSON.stringify(decisao)})});
   if(!r.ok){toast("Não consegui salvar a decisão (sessão expirada?)");return;}
+  // Sai da fila na hora (o agente regrava sem os decididos no ciclo).
+  if(acao==="confirmar"||acao==="rejeitar"){
+    try{await fetch(cfg.url+"/rest/v1/pedidos?id=eq."+id+"&codigo=eq.__FILA__",
+      {method:"DELETE",headers:{apikey:cfg.anonKey,
+       Authorization:"Bearer "+sessao.token}});}catch(e){}}
   toast(acao==="confirmar"?"Confirmado ✓ entra no grupo no próximo ciclo do agente":
         acao==="rejeitar"?"Rejeitado ✓ fica só pesquisável, fora da fila":
         "Deixado para depois ⏳");
