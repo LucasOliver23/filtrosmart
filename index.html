@@ -841,7 +841,7 @@ function renderEscolha(r){
       return `<button type="button" class="item opcao-colisao"
         onclick="escolherFiltro('${esc(o.escolha)}')">
         <div><b>${esc(o.marca)}${selo?" · "+esc(selo):""}</b>
-        <small>Código ${esc(codigo)}${o.codigoBase?" · "+esc(o.marcaBase||"")+" "+esc(o.codigoBase):""} · ${o.totalCodigos} códigos neste grupo${pendente?" · pendente de confirmação":""}</small></div>
+        <small>Código ${esc(codigo)}${o.codigoBase?" · "+esc(o.marcaBase||"")+" "+esc(o.codigoBase):""} · ${o.totalCodigos} códigos neste grupo</small></div>
         <span>›</span></button>`;}).join("")}
   </article>`;
   window.scrollTo({top:0,behavior:"smooth"});
@@ -858,7 +858,7 @@ function linhasHtml(grupos){
       aria-label="Selecionar ${esc(g.marca)} ${esc(c.codigo)}">
       ${logoMarca(g.marca)}
       <span class="linha-info"><b>${esc(g.marca)}</b><span>${esc(c.codigo)}</span>${
-        c.papel&&c.papel!=="concorrente"&&c.papel!=="base"?`<small>${esc(c.papel)}</small>`:""}</span>
+        c.papel&&c.papel!=="concorrente"&&c.papel!=="base"&&c.papel!=="pendente"?`<small>${esc(c.papel)}</small>`:""}</span>
     </button>`).join("")).join("");
 }
 function selecionarLinha(marca,codigo,el){
