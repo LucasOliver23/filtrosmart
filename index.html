@@ -443,27 +443,28 @@ async function enviarPlanilhaNuvem(arquivo,cfg,sessao){
   const wb=XLSX.read(await arquivo.arrayBuffer());
   const linhas=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
   const cab=linhas[0].map(c=>String(c).toUpperCase().trim());
-  const MARCAS=["TECFIL","WEGA","MAHLE","MANN","HENGST","FLEETGUARD","DONALDSON","FRAM","BOSCH","PARKER","UFI","WIX","BALDWIN","HIFI","VOX","SAKURA","OEM"];
+  const MARCAS=["TECFIL","WEGA","MAHLE","MANN","HENGST","FLEETGUARD","DONALDSON","FRAM","BOSCH","PARKER","UFI","WIX","BALDWIN","HIFI","VOX","SAKURA","MOTORFIX","UNIFILTER","OEM"];
   const colunas=cab.map((c,i)=>({i,marca:MARCAS.find(m=>c.includes(m))})).filter(x=>x.marca);
-  if(colunas.length<2) throw new Error("não reconheci as marcas no cabeçalho da planilha");
-  const base=colunas[0];
+  if(colunas.length<1) throw new Error("não reconheci as marcas no cabeçalho da planilha");
   const h={apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token,"Content-Type":"application/json"};
-  await fetchOriginal(`${cfg.url}/rest/v1/declaracoes?fonte=eq.${encodeURIComponent(arquivo.name)}`,{method:"DELETE",headers:h});
-  let proximo=Date.now()%1000000000, declaracoes=[], membros=[];
-  for(const linha of linhas.slice(1)){
-    const codigoBase=String(linha[base.i]||"").trim(); if(!codigoBase) continue;
-    const id=proximo++;
-    declaracoes.push({id,marca_base:base.marca,codigo_base:codigoBase,codigo_norm:normJs(codigoBase),
-      tipo:"OUTROS",descricao:"",fonte:arquivo.name});
-    for(const col of colunas){const cod=String(linha[col.i]||"").trim(); if(!cod) continue;
-      membros.push({declaracao_id:id,marca:col.marca,codigo:cod,codigo_norm:normJs(cod),
-        papel:col.i===base.i?"base":(col.marca==="OEM"?"OEM":"concorrente")});}
-  }
-  for(let i=0;i<declaracoes.length;i+=500)
-    await fetchOriginal(`${cfg.url}/rest/v1/declaracoes`,{method:"POST",headers:h,body:JSON.stringify(declaracoes.slice(i,i+500))});
-  for(let i=0;i<membros.length;i+=1000)
-    await fetchOriginal(`${cfg.url}/rest/v1/membros`,{method:"POST",headers:h,body:JSON.stringify(membros.slice(i,i+1000))});
-  return {ok:true,fonte:arquivo.name,declaracoes:declaracoes.length};
+  const registros=linhas.slice(1).map(l=>colunas.map(c=>({marca:c.marca,codigo:String(l[c.i]||"").trim()})).filter(x=>x.codigo)).filter(r=>r.length);
+  const indice=new Map(), existentes=new Set();
+  for(let off=0;;off+=1000){
+    const rows=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?select=declaracao_id,marca,codigo_norm&limit=1000&offset=${off}`,{headers:h})).json();
+    if(!Array.isArray(rows)||!rows.length) break;
+    for(const r of rows){existentes.add(r.declaracao_id+"|"+r.marca+"|"+r.codigo_norm);
+      if(!indice.has(r.codigo_norm))indice.set(r.codigo_norm,new Set());indice.get(r.codigo_norm).add(r.declaracao_id);}
+    if(rows.length<1000)break;}
+  let novos=0,conflitos=0,pendencias=0;const inserir=[];
+  for(const reg of registros){
+    const refs=new Set();for(const x of reg){const s=indice.get(normJs(x.codigo));if(s)s.forEach(id=>refs.add(id));}
+    if(refs.size===1){const id=[...refs][0];
+      for(const x of reg){const chave=id+"|"+x.marca+"|"+normJs(x.codigo);
+        if(!existentes.has(chave)){existentes.add(chave);inserir.push({declaracao_id:id,marca:x.marca,codigo:x.codigo,codigo_norm:normJs(x.codigo),papel:"concorrente"});novos++;}}}
+    else if(refs.size>1)conflitos++;else pendencias++;}
+  for(let i=0;i<inserir.length;i+=1000)
+    await fetchOriginal(`${cfg.url}/rest/v1/membros`,{method:"POST",headers:h,body:JSON.stringify(inserir.slice(i,i+1000))});
+  return {ok:true,fonte:arquivo.name,declaracoes:novos,conflitos,pendencias};
 }
 carregarBase();
 </script>
