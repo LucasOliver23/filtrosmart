@@ -209,7 +209,7 @@
       <ellipse cx="130.5" cy="18" rx="12.5" ry="4" fill="#54b9ff"/>
     </svg>
     <div class="titulo-app"><h1>Filtro<span>Smart</span></h1><p>Conversor de Filtros Automotivos</p></div>
-    <div class="stats">
+    <div class="stats" id="stats" hidden>
       <div class="stat"><b id="st-codigos">–</b><small>códigos</small></div>
       <div class="stat"><b id="st-marcas">–</b><small>marcas</small></div>
       <div class="stat"><b id="st-decl">–</b><small>catálogos</small></div>
@@ -536,9 +536,9 @@ async function entrarAdmin(){
   const dados=await r.json();
   if(!r.ok||!dados.access_token){toast("E-mail ou senha não conferem");return}
   localStorage.setItem("fs-admin",JSON.stringify({token:dados.access_token,email:dados.user.email}));
-  toast("Bem-vindo ✓");renderFontes();
+  toast("Bem-vindo ✓");visibilidadeStats();atualizarStats();renderFontes();
 }
-function sairAdmin(){localStorage.removeItem("fs-admin");renderFontes();toast("Saiu da área do dono");}
+function sairAdmin(){localStorage.removeItem("fs-admin");visibilidadeStats();renderFontes();toast("Saiu da área do dono");}
 async function renderFontes(){
   const logado=!!sessaoAdmin();
   $("admin-login").hidden=logado; $("admin-area").hidden=!logado;
@@ -588,17 +588,23 @@ async function removerFonte(fonte){if(!confirm("Remover "+fonte+" da base?"))ret
   const r=await (await fetch("/api/fontes/remover",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({fonte})})).json();
   toast(r.erro||"Planilha removida ✓");renderFontes();atualizarStats();}
-async function atualizarStats(){
+// Contadores do topo sao so do dono: escondidos sem sessao admin.
+function visibilidadeStats(){$("stats").hidden=!sessaoAdmin();}
+async function atualizarStats(tentativa){
+  if(!sessaoAdmin())return; // publico nao ve nem busca contadores
   const cfg=window.FILTROSMART_SUPABASE||{};
   if(cfg.url){try{
     const h={apikey:cfg.anonKey,Authorization:"Bearer "+cfg.anonKey,Prefer:"count=exact",Range:"0-0"};
     const d=await fetchOriginal(cfg.url+"/rest/v1/declaracoes?select=id",{headers:h});
     const m=await fetchOriginal(cfg.url+"/rest/v1/membros?select=codigo_norm",{headers:h});
     const total=r=>parseInt((r.headers.get("content-range")||"0/0").split("/")[1])||0;
-    $("st-codigos").textContent=total(m).toLocaleString("pt-BR");
-    $("st-decl").textContent=total(d).toLocaleString("pt-BR");
-    $("st-marcas").textContent="–"; return;
-  }catch(e){}}
+    // 0 membros = janela da limpeza do agente (apaga e reinsere) ou falha:
+    // nao mostrar 0 enganoso; manter – e tentar de novo 1x em 5s.
+    if(!total(m)&&!tentativa){setTimeout(()=>atualizarStats(1),5000);return;}
+    $("st-codigos").textContent=total(m)?total(m).toLocaleString("pt-BR"):"–";
+    $("st-decl").textContent=total(d)?total(d).toLocaleString("pt-BR"):"–";
+    $("st-marcas").textContent="–"; return; // marcas nao vem da nuvem (contagem cara)
+  }catch(e){if(!tentativa){setTimeout(()=>atualizarStats(1),5000);return;}}}
   fetch("/api/stats").then(r=>r.json()).then(s=>{
   $("st-codigos").textContent=s.codigos.toLocaleString("pt-BR");
   $("st-marcas").textContent=s.marcas.toLocaleString("pt-BR");
@@ -967,7 +973,7 @@ function favoritar(){if(!ultimo?.encontrado)return;
     resumo:(ultimo.grupos||ultimo.declaracoes[0].grupos).slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ")});
   toast("Favoritado ★");}
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter")buscar()});
-atualizarStats();
+visibilidadeStats();atualizarStats();
 </script>
 </body>
 </html>
