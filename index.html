@@ -776,7 +776,6 @@ function renderResultado(){
       <span>${semPrincipal||expandido
         ? org.totalMarcas+" marcas · "+org.totalCodigos+" códigos"
         : org.principaisCodigos+" principais de "+org.totalCodigos}</span></div>
-    ${org.totalCodigos>60?`<span class="aviso-grupo">⚠ Grupo grande (${org.totalCodigos}) — confira no catálogo oficial no final da página</span>`:""}
     <div class="linhas">${linhasHtml(visiveis)}</div>
     ${!semPrincipal&&org.resto.length
       ? `<button type="button" class="btn-largo" id="btn-todos" onclick="alternarTodos()">${
