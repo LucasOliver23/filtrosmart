@@ -466,7 +466,10 @@ async function enviarPlanilhaNuvem(arquivo,cfg,sessao){
     if(refs.size===1){const id=[...refs][0];
       for(const x of reg){const chave=id+"|"+x.marca+"|"+normJs(x.codigo);
         if(!existentes.has(chave)){existentes.add(chave);inserir.push({declaracao_id:id,marca:x.marca,codigo:x.codigo,codigo_norm:normJs(x.codigo),papel:"concorrente"});novos++;}}}
-    else if(refs.size>1)conflitos++;else pendencias++;}
+    else if(refs.size>1)conflitos++;else{pendencias++;
+      const id=Date.now()%1000000000+pendencias;
+      await fetchOriginal(`${cfg.url}/rest/v1/declaracoes`,{method:"POST",headers:h,body:JSON.stringify({id,marca_base:reg[0].marca,codigo_base:reg[0].codigo,codigo_norm:normJs(reg[0].codigo),tipo:"OUTROS",descricao:"Pendencia - sem correspondencia na Base Mestra",fonte:"pendente-"+arquivo.name,linha:0})});
+      for(const x of reg)inserir.push({declaracao_id:id,marca:x.marca,codigo:x.codigo,codigo_norm:normJs(x.codigo),papel:"concorrente"});}}
   for(let i=0;i<inserir.length;i+=1000)
     await fetchOriginal(`${cfg.url}/rest/v1/membros`,{method:"POST",headers:h,body:JSON.stringify(inserir.slice(i,i+1000))});
   return {ok:true,fonte:arquivo.name,declaracoes:novos,conflitos,pendencias};
