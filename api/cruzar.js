@@ -6,7 +6,7 @@
 // Só entra código que apareceu na página oficial (com fonte); nada
 // é inventado. Se SUPABASE_SERVICE_ROLE_KEY estiver na Vercel, o
 // cruzamento é salvo na base (fonte "cruzamento-oficial").
-const norm = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const norm = c => String(c || "").toUpperCase().replace(/\s+/g, "").trim();
 const limpo = c => String(c || "").replace(/\s+/g, " ").trim().toUpperCase();
 
 async function pegar(url, prazo) {

@@ -297,7 +297,7 @@
 // Versão online: a base inteira (base.json.gz, ~1 MB) carrega no navegador
 // e a busca roda local — abre de qualquer lugar, sem servidor ligado.
 let BASE=null, INDICE=new Map(), CODIGOS_BASE=[];
-const normJs=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+const normJs=s=>String(s||"").toUpperCase().replace(/\s+/g,"").trim();
 const PAPEIS=["base","concorrente","OEM","kit","interno"];
 async function carregarBase(){
   if(BASE) return BASE;
@@ -568,7 +568,7 @@ async function vincularCodigos(){
     .map(l=>{const p=l.split(/\s+/);return{marca:p[0].toUpperCase(),codigo:p.slice(1).join(" ")}});
   if(linhas.length<2||linhas.some(x=>!x.codigo)){toast("Escreva pelo menos 2 códigos: MARCA CODIGO");return}
   const h={apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token,"Content-Type":"application/json"};
-  const id=Date.now()%1000000000, norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const id=Date.now()%1000000000, norm=s=>s.toUpperCase().replace(/\s+/g,"").trim();
   let r=await fetch(cfg.url+"/rest/v1/declaracoes",{method:"POST",headers:h,body:JSON.stringify(
     {id,marca_base:linhas[0].marca,codigo_base:linhas[0].codigo,codigo_norm:norm(linhas[0].codigo),
      tipo:"",descricao:"Vinculo manual do dono",fonte:"vinculo-manual",linha:0})});
