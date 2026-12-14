@@ -212,10 +212,61 @@
   .fila-pag{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:12px 0}
   .fila-manual{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
   .fila-manual input{padding:11px;border-radius:11px;border:1px solid var(--line);font-size:16px;min-width:0}
+  /* Login obrigatorio: boas-vindas cobre o site sem sessao. */
+  body.sem-sessao{overflow:hidden}
+  .boas-vindas{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;
+    padding:20px;overflow-y:auto;color:#fff;text-align:center;
+    background:radial-gradient(640px 300px at 18% 0,#0b5fc4cc,transparent 65%),
+               radial-gradient(520px 260px at 88% -10%,#0aa0ff66,transparent 60%),
+               linear-gradient(160deg,#06265a,#020d22)}
+  .boas-vindas[hidden]{display:none!important}
+  .bv-card{width:min(480px,100%);display:flex;flex-direction:column;align-items:center;gap:14px}
+  .bv-arte{width:min(300px,80vw);height:auto;filter:drop-shadow(0 10px 22px #0009)}
+  .bv-card h1{font-size:clamp(38px,9vw,56px);font-style:italic;font-weight:900;letter-spacing:-.5px;line-height:1}
+  .bv-card h1 span{color:#1597ff}
+  .bv-card .bv-sub{font-size:clamp(16px,4vw,20px);font-weight:600;color:#e7f2ff;line-height:1.4}
+  .bv-google{width:100%;min-height:60px;border:0;border-radius:16px;background:#fff;color:#10233f;
+    font-size:19px;font-weight:800;box-shadow:0 10px 24px #0006}
+  .bv-google[hidden]{display:none!important}
+  .bv-nota{font-size:13px;color:#b9d4f2}
+  .bv-restrito{border:0;background:transparent;color:#8fb6dd;font-size:13px;
+    text-decoration:underline;padding:8px}
+  .bv-form{width:100%;display:flex;flex-direction:column;gap:10px}
+  .bv-form[hidden]{display:none!important}
+  .bv-form input{min-height:54px;padding:13px 15px;border-radius:13px;border:1px solid #2b5b96;
+    background:#071d42;color:#fff;font-size:16px;width:100%}
+  .bv-form button{min-height:54px;border:0;border-radius:13px;color:#fff;font-size:16px;font-weight:800;
+    background:linear-gradient(145deg,var(--blue2),#0066d6)}
 </style>
 </head>
 <body>
-<header>
+<div class="boas-vindas" id="boas-vindas" role="dialog" aria-modal="true" aria-labelledby="bv-titulo">
+  <div class="bv-card">
+    <svg class="bv-arte" viewBox="0 0 150 84" role="img" aria-label="Carro e filtro automotivo">
+      <ellipse cx="70" cy="72" rx="62" ry="7" fill="#0aa0ff" opacity=".25"/>
+      <path d="M8 58 L22 38 Q27 31 40 30 L58 16 Q64 11 76 12 L96 14 Q108 15 116 27 L128 34 Q138 38 137 48 L136 58 Q135 63 128 63 L116 63 A13 13 0 0 0 90 63 L48 63 A13 13 0 0 0 22 63 L14 63 Q7 63 8 58Z" fill="#f4f9ff"/>
+      <path d="M48 30 L62 18 Q66 15 75 15 L90 16 Q99 17 106 28Z" fill="#9fd4ff"/>
+      <circle cx="35" cy="63" r="10" fill="#071d42"/><circle cx="35" cy="63" r="5" fill="#1597ff"/>
+      <circle cx="103" cy="63" r="10" fill="#071d42"/><circle cx="103" cy="63" r="5" fill="#1597ff"/>
+      <rect x="118" y="18" width="25" height="48" rx="5" fill="#0b83e8"/>
+      <path d="M124 20v44M130 20v44M136 20v44" stroke="#8fd2ff" stroke-width="3"/>
+      <ellipse cx="130.5" cy="18" rx="12.5" ry="4" fill="#54b9ff"/>
+    </svg>
+    <h1 id="bv-titulo">Filtro<span>Smart</span></h1>
+    <p class="bv-sub">Encontre o filtro similar certo em segundos.</p>
+    <button type="button" class="bv-google" id="btn-google-boas" onclick="entrarGoogle()">Entrar com Google</button>
+    <p class="bv-nota">Entre com sua conta para pesquisar.</p>
+    <button type="button" class="bv-restrito" id="bv-link-restrito"
+      onclick="alternarFormRestrito()" aria-expanded="false">Acesso restrito</button>
+    <div class="bv-form" id="bv-form" hidden>
+      <input type="email" id="bv-email" placeholder="Seu e-mail" autocomplete="username">
+      <input type="password" id="bv-senha" placeholder="Sua senha" autocomplete="current-password"
+        onkeydown="if(event.key==='Enter')entrarAdmin('boas-vindas')">
+      <button type="button" onclick="entrarAdmin('boas-vindas')">Entrar</button>
+    </div>
+  </div>
+</div>
+<header id="topo">
   <div class="header-inner">
     <svg class="arte-topo" viewBox="0 0 150 84" role="img" aria-label="Carro e filtro automotivo">
       <ellipse cx="70" cy="72" rx="62" ry="7" fill="#0aa0ff" opacity=".25"/>
@@ -236,7 +287,7 @@
     <button class="engrenagem" onclick="aba('planilhas')" aria-label="Acesso" title="Acesso">⚙</button>
   </div>
 </header>
-<main>
+<main id="conteudo">
   <section class="busca-wrap" aria-label="Buscar filtro similar">
     <div class="busca">
       <label class="campo-busca">
@@ -322,7 +373,7 @@
   </section>
 </main>
 
-<nav class="barra-inferior" aria-label="Navegação principal">
+<nav class="barra-inferior" id="barra-inferior" aria-label="Navegação principal">
   <button id="nav-resultado" class="on" onclick="aba('resultado')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Início</button>
   <button id="nav-aplicacoes" onclick="aba('aplicacoes')">
@@ -701,6 +752,38 @@ function filtroSvg(tipo){
 function limparBusca(){$("q").value="";$("q").focus();}
 function sessaoAdmin(){try{return JSON.parse(localStorage.getItem("fs-admin")||"null")}catch(e){return null}}
 function sessaoCliente(){try{return JSON.parse(localStorage.getItem("fs-cliente")||"null")}catch(e){return null}}
+function temSessao(){return !!(sessaoAdmin()||sessaoCliente())}
+// Login obrigatorio: sem sessao (cliente ou dono) a tela de
+// boas-vindas cobre o site e o resto fica inerte; logou, some.
+// Sair volta para ela (renderFontes chama isto a cada mudanca).
+function atualizarBoasVindas(){
+  const bv=$("boas-vindas"); if(!bv)return;
+  const cfg=window.FILTROSMART_SUPABASE||{};
+  const logado=temSessao(), estavaVisivel=!bv.hidden&&bv.dataset.pronta==="1";
+  bv.dataset.pronta="1";
+  bv.hidden=logado;
+  document.body.classList.toggle("sem-sessao",!logado);
+  for(const id of ["topo","conteudo","barra-inferior"]){
+    const el=$(id); if(el){el.inert=!logado; el.setAttribute("aria-hidden",String(!logado));}}
+  const btn=$("btn-google-boas"); if(btn)btn.hidden=!cfg.clienteGoogle;
+  if(!logado&&!estavaVisivel&&btn&&!btn.hidden)btn.focus();
+}
+function alternarFormRestrito(){
+  const f=$("bv-form"), link=$("bv-link-restrito");
+  f.hidden=!f.hidden; link.setAttribute("aria-expanded",String(!f.hidden));
+  if(!f.hidden)$("bv-email").focus();
+}
+// Foco preso na tela de boas-vindas enquanto ela esta visivel.
+document.addEventListener("keydown",e=>{
+  const bv=$("boas-vindas");
+  if(!bv||bv.hidden||e.key!=="Tab")return;
+  const focaveis=[...bv.querySelectorAll("button,input")]
+    .filter(el=>!el.hidden&&el.offsetParent!==null);
+  if(!focaveis.length)return;
+  const primeiro=focaveis[0], ultimo=focaveis[focaveis.length-1];
+  if(e.shiftKey&&document.activeElement===primeiro){e.preventDefault();ultimo.focus();}
+  else if(!e.shiftKey&&document.activeElement===ultimo){e.preventDefault();primeiro.focus();}
+});
 // Dono x cliente: a trava de verdade e o RLS no Supabase (e-mail do
 // dono nas policies, ver seguranca-acesso.sql). Aqui e so a tela:
 // - config.donoEmail vazio (transicao, antes do SQL): login
@@ -720,19 +803,22 @@ function guardarSessao(token,email,provider){
   localStorage.setItem(tipo==="dono"?"fs-admin":"fs-cliente",
     JSON.stringify({token,email,provider:provider||"email"}));
   return tipo;}
-async function entrarAdmin(){
+async function entrarAdmin(origem){
+  const daBoasVindas=origem==="boas-vindas";
+  const campoEmail=$(daBoasVindas?"bv-email":"admin-email");
+  const campoSenha=$(daBoasVindas?"bv-senha":"admin-senha");
   const cfg=window.FILTROSMART_SUPABASE||{};
   if(!cfg.url||!cfg.anonKey){toast("Acesso indisponível agora");return}
   const r=await fetch(cfg.url+"/auth/v1/token?grant_type=password",{method:"POST",
     headers:{apikey:cfg.anonKey,"Content-Type":"application/json"},
-    body:JSON.stringify({email:$("admin-email").value.trim(),password:$("admin-senha").value})});
+    body:JSON.stringify({email:campoEmail.value.trim(),password:campoSenha.value})});
   const dados=await r.json();
   if(!r.ok||!dados.access_token){toast("E-mail ou senha não conferem");return}
   const tipo=guardarSessao(dados.access_token,dados.user.email,"email");
-  $("admin-senha").value="";
+  campoSenha.value="";
   toast(tipo==="dono"?"Bem-vindo ✓":"Bem-vindo ✓");
   visibilidadeStats();atualizarStats();renderFontes();
-  if(tipo!=="dono")aba("resultado");
+  if(tipo!=="dono")aba("resultado"); else if(daBoasVindas)aba("planilhas");
 }
 function entrarGoogle(){
   const cfg=window.FILTROSMART_SUPABASE||{};
@@ -762,6 +848,7 @@ function sairCliente(){localStorage.removeItem("fs-cliente");renderFontes();toas
 async function renderFontes(){
   const cfg=window.FILTROSMART_SUPABASE||{};
   const btnG=$("btn-google"); if(btnG)btnG.hidden=!cfg.clienteGoogle;
+  atualizarBoasVindas();
   const logado=!!sessaoAdmin(), cliente=sessaoCliente();
   $("admin-login").hidden=logado||!!cliente;
   $("admin-area").hidden=!logado;
@@ -1010,6 +1097,7 @@ function apagarHistorico(){
   toast("Histórico apagado ✓");}
 function ir(codigo){$("q").value=codigo;aba("resultado");buscar();window.scrollTo({top:0,behavior:"smooth"})}
 async function buscar(escolha){
+  if(!temSessao()){atualizarBoasVindas();toast("Entre com sua conta para pesquisar");return;}
   const codigo=$("q").value.trim(); if(!codigo)return;
   $("painel-resultado").innerHTML='<div class="vazio">Buscando…</div>';
   const r=await (await fetch("/api/buscar?codigo="+encodeURIComponent(codigo)+
@@ -1371,7 +1459,7 @@ function favoritar(){if(!ultimo?.encontrado)return;
     resumo:(ultimo.grupos||ultimo.declaracoes[0].grupos).slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ")});
   toast("Favoritado ★");}
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter")buscar()});
-visibilidadeStats();atualizarStats();capturarSessaoGoogle();renderFontes();
+atualizarBoasVindas();visibilidadeStats();atualizarStats();capturarSessaoGoogle();renderFontes();
 </script>
 </body>
 </html>
