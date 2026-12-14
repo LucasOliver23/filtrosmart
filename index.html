@@ -597,13 +597,23 @@ async function atualizarStats(tentativa){
     const h={apikey:cfg.anonKey,Authorization:"Bearer "+cfg.anonKey,Prefer:"count=exact",Range:"0-0"};
     const d=await fetchOriginal(cfg.url+"/rest/v1/declaracoes?select=id",{headers:h});
     const m=await fetchOriginal(cfg.url+"/rest/v1/membros?select=codigo_norm",{headers:h});
+    // Registro stats gravado pelo agente ao fim do ciclo (fonte="stats",
+    // descricao JSON): e dele que vem MARCAS, pois contar marcas distintas
+    // paginando ~192 mil membros no navegador seria caro/lento.
+    let stats=null;
+    try{const s=await (await fetchOriginal(cfg.url+"/rest/v1/declaracoes?fonte=eq.stats&select=descricao&limit=1",
+      {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+cfg.anonKey}})).json();
+      if(Array.isArray(s)&&s[0])stats=JSON.parse(s[0].descricao);}catch(e){}
     const total=r=>parseInt((r.headers.get("content-range")||"0/0").split("/")[1])||0;
     // 0 membros = janela da limpeza do agente (apaga e reinsere) ou falha:
     // nao mostrar 0 enganoso; manter – e tentar de novo 1x em 5s.
     if(!total(m)&&!tentativa){setTimeout(()=>atualizarStats(1),5000);return;}
+    // Codigos/catalogos vem da contagem viva (inclui cruzamentos/vinculos
+    // extras fora da Base Mestra); catalogos subtrai 1 = registro stats.
+    const catalogos=total(d)-(stats?1:0);
     $("st-codigos").textContent=total(m)?total(m).toLocaleString("pt-BR"):"–";
-    $("st-decl").textContent=total(d)?total(d).toLocaleString("pt-BR"):"–";
-    $("st-marcas").textContent="–"; return; // marcas nao vem da nuvem (contagem cara)
+    $("st-decl").textContent=catalogos>0?catalogos.toLocaleString("pt-BR"):"–";
+    $("st-marcas").textContent=stats&&stats.marcas?stats.marcas.toLocaleString("pt-BR"):"–"; return;
   }catch(e){if(!tentativa){setTimeout(()=>atualizarStats(1),5000);return;}}}
   fetch("/api/stats").then(r=>r.json()).then(s=>{
   $("st-codigos").textContent=s.codigos.toLocaleString("pt-BR");
