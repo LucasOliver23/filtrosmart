@@ -447,7 +447,7 @@ async function enviarPlanilhaNuvem(arquivo,cfg,sessao){
   let cabIdx=0,colunas=[];
   for(let r=0;r<Math.min(15,linhas.length);r++){
     const cab=linhas[r].map(c=>String(c).toUpperCase().trim());
-    const cols=cab.map((c,i)=>({i,marca:MARCAS.find(m=>c.includes(m))||(c.includes("REFER")&&c.includes("ORIGEM")?"ORIGINAL":(c.includes("PRODUTO")||c==="CODIGO"||c.includes("CÓDIGO"))?marcaArquivo:null)})).filter(x=>x.marca);
+    const cols=cab.map((c,i)=>({i,marca:/BARRAS|APLICA|DESCRI|PREÇO|PRECO|NCM|ICMS|IPI|CST|CEST|CNAE|EMBALAG|LANÇ|LANC/.test(c)?null:(MARCAS.find(m=>c===m||c.startsWith(m+" ")||c.endsWith(" "+m))||(c.includes("REFER")&&c.includes("ORIGEM")?"ORIGINAL":(c.includes("PRODUTO")||c==="CODIGO"||c.includes("CÓDIGO"))?marcaArquivo:null))})).filter(x=>x.marca);
     if(cols.length>colunas.length){colunas=cols;cabIdx=r;}
   }
   if(colunas.length<1) throw new Error("não reconheci as marcas no cabeçalho da planilha");
@@ -662,8 +662,11 @@ async function buscar(){
   const grupos=[...org.principais,...org.resto];
   const resumo=grupos.slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ");
   guardar("historico",{codigo:codigo.toUpperCase(),resumo});
+  // Buscou pelo próprio código internacional: já abre a seção dele,
+  // senão o código pesquisado sumiria da tela.
+  const consultadoIntl=(org.internacionais||[]).some(g=>g.codigos.some(c=>c.consultado));
   resultadoAtual={codigo,org,d0:r.declaracoes[0],
-    expandido:false,selecionado:null};
+    expandido:false,mostrarInternacionais:consultadoIntl,selecionado:null};
   ultimo.grupos=grupos;
   renderResultado();
   // Cruzamento sempre: completa o resultado com o que falta nos
@@ -712,11 +715,13 @@ function focarConfirmacao(marca,codigo){
 function renderResultado(){
   if(!resultadoAtual) return;
   const FM=window.FiltroSmartMarcas;
-  const {codigo,org,d0,expandido}=resultadoAtual;
+  const {codigo,org,d0,expandido,mostrarInternacionais}=resultadoAtual;
   const semPrincipal=!org.principais.length;
+  const intlCodigos=org.internacionaisCodigos||0;
   // Recolhido: resto NÃO é renderizado (nem escondido no DOM).
+  // Internacionais idem: só entram no DOM com o botão deles aberto.
   const visiveis=FM.gruposVisiveis(org,expandido);
-  itensConfirmacaoAtual=FM.itensConfirmacao(org,expandido);
+  itensConfirmacaoAtual=FM.itensConfirmacao(org,expandido,mostrarInternacionais);
   if(!itensConfirmacaoAtual.some(i=>i.marca+"|"+i.codigo===resultadoAtual.selecionado))
     resultadoAtual.selecionado=itensConfirmacaoAtual.length
       ? itensConfirmacaoAtual[0].marca+"|"+itensConfirmacaoAtual[0].codigo : null;
@@ -728,7 +733,7 @@ function renderResultado(){
   // Buscando pelo código interno (ex.: HF050850) o grupo é encontrado,
   // mas o destaque mostra o código normal, nunca o interno.
   let destaque={marca:d0.marca_base,codigo:d0.codigo_base};
-  for(const g of [...org.principais,...org.resto]){
+  for(const g of [...org.principais,...org.resto,...(org.internacionais||[])]){
     const achado=g.codigos.find(c=>c.consultado);
     if(achado){destaque={marca:g.marca,codigo:achado.codigo};break;}
   }
@@ -740,7 +745,7 @@ function renderResultado(){
    <article class="card">
     <div class="resultado-topo"><span class="check">✓</span><div>
       <h2>Resultado da pesquisa</h2>
-      <p>${org.totalMarcas} marcas · ${org.totalCodigos} códigos</p></div></div>
+      <p>${org.totalMarcas} marcas · ${org.totalCodigos} códigos${intlCodigos?` · ${intlCodigos} internacionais ocultos`:""}</p></div></div>
     <div class="resultado-hero">
       <div class="foto-filtro"><div class="moldura" data-foto-futura="${esc(destaque.codigo)}">${filtroSvg(d0.tipo)}</div>
         <small>Imagem ilustrativa — foto real do produto em breve</small></div>
@@ -761,6 +766,7 @@ function renderResultado(){
       : expandido
         ? `Mostrando <b>todos os ${org.totalCodigos} códigos</b> (${org.principaisCodigos} das marcas principais).`
         : `Mostrando só <b>${org.principaisCodigos} códigos das marcas principais</b> de ${org.totalCodigos} no total. Os demais similares ficam ocultos até você tocar em Mostrar todos.`}
+      ${intlCodigos?` Há ainda <b>${intlCodigos} código${intlCodigos>1?"s":""} internacional${intlCodigos>1?"is":""}</b> (só catálogo de fora, sem confirmação nas planilhas brasileiras) atrás do botão abaixo.`:""}
       ${org.totalCodigos>60?`<p style="background:#fff4e0;border:1px solid #f0c36d;border-radius:12px;padding:12px 14px;color:#7a5200;font-weight:700">⚠ Grupo grande (${org.totalCodigos} códigos) — confira no catálogo oficial antes de vender.</p>`:""}</p>
     <section class="confirmacao" aria-label="Confirmar no catálogo oficial">
       <h3>Confirmar no catálogo oficial</h3>
@@ -777,6 +783,18 @@ function renderResultado(){
     <div class="similares-barra"><span aria-hidden="true">▽</span><h3>Filtros Similares</h3>
       <span>${org.totalMarcas} marcas · ${org.totalCodigos} códigos</span></div>
     <div class="linhas">${linhasHtml(visiveis)}</div>
+    ${intlCodigos?`
+    <div class="acoes-resultado">
+      <button type="button" class="btn-todos" id="btn-internacionais" onclick="alternarInternacionais()">${
+        mostrarInternacionais?"Ocultar códigos internacionais":"🌐 Mostrar códigos internacionais ("+intlCodigos+")"}</button>
+    </div>
+    ${mostrarInternacionais?`
+    <div class="similares-barra"><span aria-hidden="true">🌐</span><h3>Códigos internacionais</h3>
+      <span>${intlCodigos} códigos</span></div>
+    <p class="contador">Códigos que só aparecem em catálogo de fora (Hifi/Hengst) e nenhuma
+      planilha brasileira confirma — podem não existir no mercado brasileiro. Confira no
+      catálogo oficial antes de vender.</p>
+    <div class="linhas">${linhasHtml(org.internacionais)}</div>`:""}`:""}
     <div class="acoes-resultado">
       ${!semPrincipal&&org.resto.length
         ? `<button type="button" class="btn-todos" id="btn-todos" onclick="alternarTodos()">${
@@ -813,6 +831,11 @@ function atualizarConfirmacao(){
 function alternarTodos(){
   if(!resultadoAtual) return;
   resultadoAtual.expandido=!resultadoAtual.expandido;
+  renderResultado();
+}
+function alternarInternacionais(){
+  if(!resultadoAtual) return;
+  resultadoAtual.mostrarInternacionais=!resultadoAtual.mostrarInternacionais;
   renderResultado();
 }
 function confirmarOficialSelecionado(){
@@ -928,10 +951,11 @@ async function pedir(ev){ev.preventDefault();const f=new FormData(ev.target);
   toast("Pedido registrado ✓");ev.target.reset();}
 function copiar(c){navigator.clipboard?.writeText(c);toast(c+" copiado ✓")}
 function textoSimilares(){if(!ultimo?.encontrado)return"";
-  // Copiar/WhatsApp sem código interno de planilha (ex.: Hifi HF050850).
+  // Copiar/WhatsApp só com códigos visíveis: sem código interno de
+  // planilha (ex.: Hifi HF050850) e sem código internacional.
   const FM=window.FiltroSmartMarcas;
   const grupos=(ultimo.grupos||ultimo.declaracoes[0].grupos)
-    .map(g=>({marca:g.marca,codigos:g.codigos.filter(c=>!FM.ehCodigoInterno(g.marca,c))}))
+    .map(g=>({marca:g.marca,codigos:g.codigos.filter(c=>!FM.ehCodigoInterno(g.marca,c)&&!FM.ehInternacional(c))}))
     .filter(g=>g.codigos.length);
   return `Filtro ${ultimo.codigo.toUpperCase()} — similares:\n`+
     grupos.slice(0,12).map(g=>`${g.marca}: ${g.codigos.map(c=>c.codigo).join(", ")}`).join("\n")+

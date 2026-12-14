@@ -172,8 +172,19 @@
   //   não entra em grupo nenhum: some da lista, dos contadores e do
   //   seletor de confirmação, mas continua na base para a busca achar
   //   o grupo. Grupo que só tinha código interno não vira linha vazia.
+  // - código internacional (papel "internacional", marcado pelo agente:
+  //   só catálogo Hifi/Hengst cita, nenhuma planilha brasileira confirma,
+  //   ex.: MAHLE LX2676, UFI ALA-8817/2) vai para `internacionais`, fora
+  //   de principais/resto e dos contadores visíveis; a tela mostra atrás
+  //   do botão "Mostrar códigos internacionais". Continua na base e
+  //   buscar pelo código acha o grupo.
+  function ehInternacional(c) {
+    return !!c && normalizarMarca(c.papel || "") === "INTERNACIONAL";
+  }
+
   function organizarGrupos(grupos) {
     var porChave = new Map();
+    var porChaveIntl = new Map();
     (grupos || []).forEach(function (g) {
       var canonica = marcaPrincipal(g.marca);
       var exibicao = canonica || String(g.marca || "").trim();
@@ -181,13 +192,28 @@
       if (!porChave.has(chave)) {
         porChave.set(chave, { marca: exibicao, principal: !!canonica, codigos: [], vistos: new Set() });
       }
+      if (!porChaveIntl.has(chave)) {
+        porChaveIntl.set(chave, { marca: exibicao, principal: !!canonica, codigos: [], vistos: new Set() });
+      }
       var grupo = porChave.get(chave);
+      var grupoIntl = porChaveIntl.get(chave);
       (g.codigos || []).forEach(function (c) {
         if (ehCodigoInterno(g.marca, c)) return;
         var k = normCodigo(c.codigo);
-        if (!k || grupo.vistos.has(k)) return;
-        grupo.vistos.add(k);
-        grupo.codigos.push(c);
+        if (!k) return;
+        var destino = ehInternacional(c) ? grupoIntl : grupo;
+        // Mesmo código visível e internacional (declarações diferentes):
+        // o visível ganha, não duplica atrás do botão.
+        if (grupo.vistos.has(k)) return;
+        if (destino === grupo && grupoIntl.vistos.has(k)) {
+          grupoIntl.codigos = grupoIntl.codigos.filter(function (x) {
+            return normCodigo(x.codigo) !== k;
+          });
+          grupoIntl.vistos.delete(k);
+        }
+        if (destino.vistos.has(k)) return;
+        destino.vistos.add(k);
+        destino.codigos.push(c);
       });
     });
     var todos = Array.from(porChave.values()).filter(function (g) { return g.codigos.length; });
@@ -206,10 +232,26 @@
         var ob = normalizarMarca(b.marca) === "OEM" ? 0 : 1;
         return oa - ob || a.marca.localeCompare(b.marca, "pt-BR");
       });
+    var internacionais = Array.from(porChaveIntl.values())
+      .filter(function (g) { return g.codigos.length; });
+    internacionais.forEach(function (g) {
+      g.codigos.sort(function (a, b) {
+        return (b.consultado ? 1 : 0) - (a.consultado ? 1 : 0) ||
+               String(a.codigo).localeCompare(String(b.codigo), "pt-BR", { numeric: true });
+      });
+      delete g.vistos;
+    });
+    internacionais.sort(function (a, b) {
+      var pa = a.principal ? MARCAS_PRINCIPAIS.indexOf(a.marca) : 99;
+      var pb = b.principal ? MARCAS_PRINCIPAIS.indexOf(b.marca) : 99;
+      return pa - pb || a.marca.localeCompare(b.marca, "pt-BR");
+    });
     var contar = function (lista) { return lista.reduce(function (n, g) { return n + g.codigos.length; }, 0); };
     return {
       principais: principais,
       resto: resto,
+      internacionais: internacionais,
+      internacionaisCodigos: contar(internacionais),
       principaisCodigos: contar(principais),
       totalCodigos: contar(todos),
       totalMarcas: todos.length
@@ -226,10 +268,15 @@
   }
 
   // Itens do seletor único "Confirmar no catálogo oficial": marca + código
-  // de tudo que está visível (principais no recolhido; todos no expandido).
-  function itensConfirmacao(org, expandido) {
+  // de tudo que está visível (principais no recolhido; todos no expandido;
+  // internacionais só quando a seção deles está aberta na tela).
+  function itensConfirmacao(org, expandido, mostrarInternacionais) {
     var itens = [];
-    gruposVisiveis(org, expandido).forEach(function (g) {
+    var grupos = gruposVisiveis(org, expandido);
+    if (mostrarInternacionais && org && org.internacionais) {
+      grupos = grupos.concat(org.internacionais);
+    }
+    grupos.forEach(function (g) {
       (g.codigos || []).forEach(function (c) {
         itens.push({ marca: g.marca, codigo: c.codigo });
       });
@@ -398,6 +445,7 @@
     normalizarMarca: normalizarMarca,
     marcaPrincipal: marcaPrincipal,
     ehCodigoInterno: ehCodigoInterno,
+    ehInternacional: ehInternacional,
     prioridade: prioridade,
     organizarGrupos: organizarGrupos,
     gruposVisiveis: gruposVisiveis,
