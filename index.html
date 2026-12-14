@@ -130,6 +130,7 @@
   .lista{display:grid;gap:11px}
   .item{background:#fff;border:1px solid var(--line);border-radius:16px;padding:17px 20px;cursor:pointer;color:var(--ink);
     display:flex;justify-content:space-between;gap:14px;align-items:center;box-shadow:0 8px 24px #12365e14;min-height:64px}
+  .opcao-colisao{width:100%;text-align:left;font:inherit;margin-top:12px}
   .item b{font-size:20px}.item small{color:var(--mut);display:block;margin-top:3px;line-height:1.45}
   .painel-titulo{color:#fff;font-size:24px;margin:4px 0 14px}
   .painel-cabeca{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
@@ -316,26 +317,59 @@ async function carregarBase(){
     CODIGOS_BASE.push({marca,codigo:m[1],papel:PAPEIS[m[2]],norm:normJs(m[1])});}
   return BASE;
 }
-function buscarLocal(codigo){
-  const alvo=normJs(codigo);
-  // Unifica: segue os codigos achados para outras declaracoes (mesmo
-  // filtro em planilhas diferentes) ate fechar, max 60 declaracoes.
-  const vistos=new Set(), ids=[]; let fila=[alvo];
-  for(let rodada=0;rodada<2&&fila.length;rodada++){ if(rodada===1&&ids.reduce((a,i)=>a+BASE.membros[i].length,0)>=30) break;
-    const nova=[];
-    while(fila.length&&ids.length<8){
-      const cod=fila.shift();
-      for(const i of (INDICE.get(cod)||[])){
-        if(vistos.has(i)||ids.length>=8) continue; vistos.add(i); ids.push(i);
-        for(const m of BASE.membros[i]){const k=normJs(m[1]);
-          if(k.length>=4&&!nova.includes(k)) nova.push(k);}
-      }
-    }
-    fila=nova;
-  }
-  if(!ids.length){
+function opcoesParaTela(opcoes,prefixo,totalPorOpcao){
+  return opcoes.map((o,i)=>({marca:o.marca,tipo:o.tipo,descricao:o.descricao,
+    fonte:o.fonte,codigoBase:o.codigoBase,marcaBase:o.marcaBase,mestra:o.mestra,
+    escolha:prefixo+o.ids[0],totalCodigos:totalPorOpcao[i]}));
+}
+function buscarLocal(codigo,escolha){
+  const alvo=normJs(codigo), FM=window.FiltroSmartMarcas;
+  const diretosIdx=INDICE.get(alvo)||[];
+  if(!diretosIdx.length){
     const sug=[...INDICE.keys()].filter(k=>k.startsWith(alvo.slice(0,Math.max(3,alvo.length-1)))).slice(0,8);
     return {encontrado:false,codigo,sugestoes:sug};
+  }
+  // Colisão: mesmo código, marca/tipo diferente = filtros diferentes
+  // (ex.: 5000480 Caterpillar combustível x Ford lubrificante).
+  // Mostra escolha; nunca mistura os grupos.
+  const diretos=diretosIdx.map(i=>{const d=BASE.decl[i];
+    const hit=BASE.membros[i].find(m=>normJs(m[1])===alvo);
+    return {id:i,marcaAlvo:BASE.marcas[hit[0]],tipo:d[2],descricao:d[3],
+            fonte:BASE.fontes[d[4]],codigoBase:d[1],marcaBase:BASE.marcas[d[0]]};});
+  const opcoes=FM.opcoesColisao(diretos);
+  const totais=opcoes.map(o=>new Set(
+    o.ids.flatMap(i=>BASE.membros[i].map(m=>normJs(m[1])))).size);
+  const escolhida=escolha!=null
+    ? opcoes.find(o=>o.ids.includes(escolha)) : null;
+  if(opcoes.length>1&&!escolhida)
+    return {encontrado:true,ambiguo:true,codigo,
+            opcoes:opcoesParaTela(opcoes,"local:",totais)};
+  const opcao=escolhida||opcoes[0];
+  // Unifica só dentro da opção escolhida: segue código para outra
+  // declaração apenas se a marca dele lá é a mesma daqui (genérica
+  // OEM/ORIGINAL é curinga). Código com marca diferente não é ponte.
+  const vistos=new Set(), ids=[], marcasPorCodigo=new Map();
+  const incluir=i=>{
+    if(vistos.has(i)||ids.length>=8) return false;
+    vistos.add(i); ids.push(i);
+    for(const m of BASE.membros[i]){const k=normJs(m[1]);
+      if(!marcasPorCodigo.has(k)) marcasPorCodigo.set(k,new Set());
+      marcasPorCodigo.get(k).add(BASE.marcas[m[0]]);}
+    return true;};
+  opcao.ids.forEach(incluir);
+  if(ids.reduce((a,i)=>a+BASE.membros[i].length,0)<30){
+    let novos=0;
+    for(const cod of [...marcasPorCodigo.keys()]){
+      if(ids.length>=8||novos>=2) break;
+      if(cod.length<4||cod===alvo) continue;
+      for(const i of (INDICE.get(cod)||[])){
+        if(vistos.has(i)||diretosIdx.includes(i)||ids.length>=8||novos>=2) continue;
+        const hit=BASE.membros[i].find(m=>normJs(m[1])===cod);
+        const permitido=[...marcasPorCodigo.get(cod)]
+          .some(mf=>FM.ponteMarcaPermitida(mf,BASE.marcas[hit[0]]));
+        if(permitido&&incluir(i)) novos++;
+      }
+    }
   }
   const declaracoes=ids.map(i=>{const d=BASE.decl[i];const grupos=new Map();
     for(const m of BASE.membros[i]){const marca=BASE.marcas[m[0]];
@@ -344,7 +378,8 @@ function buscarLocal(codigo){
     return {marca_base:BASE.marcas[d[0]],codigo_base:d[1],tipo:d[2],descricao:d[3],
             fonte:BASE.fontes[d[4]],grupos:[...grupos].map(([marca,codigos])=>({marca,codigos}))};});
   declaracoes.sort((a,b)=>b.grupos.reduce((n,g)=>n+g.codigos.length,0)-a.grupos.reduce((n,g)=>n+g.codigos.length,0));
-  return {encontrado:true,codigo,declaracoes};
+  return {encontrado:true,codigo,declaracoes,
+          opcoes:opcoes.length>1?opcoesParaTela(opcoes,"local:",totais):undefined};
 }
 const fetchOriginal=window.fetch.bind(window);
 window.fetch=async(url,opts)=>{
@@ -358,7 +393,12 @@ window.fetch=async(url,opts)=>{
   const params=new URLSearchParams(u.split("?")[1]||"");
   if(u.startsWith("/api/buscar")){
     const cfg=window.FILTROSMART_SUPABASE||{};
-    if(cfg.url&&cfg.anonKey){ try{ return json(await buscarNuvem(params.get("codigo")||"",cfg)); }
+    const escolha=params.get("escolha")||"";
+    if(escolha.startsWith("local:"))
+      return json(buscarLocal(params.get("codigo")||"",Number(escolha.slice(6))));
+    if(cfg.url&&cfg.anonKey){ try{ return json(await buscarNuvem(
+        params.get("codigo")||"",cfg,
+        escolha.startsWith("nuvem:")?escolha.slice(6):null)); }
       catch(e){ /* nuvem fora: cai para a base embutida */ } }
     return json(buscarLocal(params.get("codigo")||""));
   }
@@ -410,31 +450,83 @@ window.fetch=async(url,opts)=>{
     return json({ok:true,nuvem:false});}
   return json({erro:"rota desconhecida"});
 };
-async function buscarNuvem(codigo,cfg){
+async function buscarNuvem(codigo,cfg,escolha){
   const alvo=normJs(codigo), h={apikey:cfg.anonKey,Authorization:"Bearer "+cfg.anonKey};
-  // Unifica entre planilhas: segue cada codigo achado para outras
-  // declaracoes ate fechar (max 3 rodadas / 60 declaracoes).
-  const ids=[], vistos=new Set(), fila=[alvo], codigosVistos=new Set([alvo]); let totalMembros=0;
-  for(let rodada=0;rodada<2&&fila.length&&ids.length<8;rodada++){ if(rodada===1&&totalMembros>=30) break;
-    const lote=fila.splice(0,40);
-    const ms=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?codigo_norm=in.(${lote.join(",")})&select=declaracao_id&limit=500`,{headers:h})).json();
-    const novos=[...new Set(ms.map(m=>m.declaracao_id))].filter(id=>!vistos.has(id)).slice(0,rodada===0?8-ids.length:Math.min(2,8-ids.length));
-    if(!novos.length) break;
-    novos.forEach(id=>{vistos.add(id);ids.push(id);});
-    const mem=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?declaracao_id=in.(${novos.join(",")})&select=codigo_norm&limit=1000`,{headers:h})).json();
-    totalMembros+=mem.length; for(const m of mem){const k=m.codigo_norm;
-      if(k&&k.length>=4&&!codigosVistos.has(k)){codigosVistos.add(k);fila.push(k);}}
+  const FM=window.FiltroSmartMarcas;
+  const pegar=async caminho=>(await fetchOriginal(cfg.url+caminho,{headers:h})).json();
+  // Diretos: declarações que contêm o código pesquisado.
+  const diretosMembros=await pegar(
+    `/rest/v1/membros?codigo_norm=eq.${alvo}&select=*&limit=100`);
+  if(!Array.isArray(diretosMembros)||!diretosMembros.length)
+    return {encontrado:false,codigo,sugestoes:[]};
+  const idsDiretos=[...new Set(diretosMembros.map(m=>m.declaracao_id))];
+  const declDiretas=await pegar(
+    `/rest/v1/declaracoes?id=in.(${idsDiretos.join(",")})&select=*`);
+  const diretos=declDiretas.map(d=>({id:d.id,
+    marcaAlvo:(diretosMembros.find(m=>m.declaracao_id===d.id)||{}).marca,
+    tipo:d.tipo,descricao:d.descricao||"",fonte:d.fonte,
+    codigoBase:d.codigo_base,marcaBase:d.marca_base}));
+  // Colisão marca/tipo: escolha entre os filtros, sem misturar
+  // (5000480 Caterpillar combustível x Ford lubrificante).
+  const opcoes=FM.opcoesColisao(diretos);
+  const membrosDiretos=await pegar(
+    `/rest/v1/membros?declaracao_id=in.(${idsDiretos.join(",")})&select=*`);
+  const totais=opcoes.map(o=>new Set(membrosDiretos
+    .filter(m=>o.ids.includes(m.declaracao_id)).map(m=>m.codigo_norm)).size);
+  const escolhida=escolha!=null
+    ? opcoes.find(o=>o.ids.map(String).includes(String(escolha))) : null;
+  if(opcoes.length>1&&!escolhida)
+    return {encontrado:true,ambiguo:true,codigo,
+            opcoes:opcoesParaTela(opcoes,"nuvem:",totais)};
+  const opcao=escolhida||opcoes[0];
+  const ids=[...opcao.ids], vistos=new Set(ids);
+  const declPorId=new Map(declDiretas.map(d=>[d.id,d]));
+  let todos=membrosDiretos.filter(m=>vistos.has(m.declaracao_id));
+  // Expansão guardada (grupo pequeno): segue código para pendente/
+  // cruzamento/vínculo só se a marca dele lá é a mesma daqui, e nunca
+  // atravessa para outro grupo da Base Mestra.
+  if(todos.length<30&&ids.length<8){
+    const marcasPorCodigo=new Map();
+    for(const m of todos){
+      if(!marcasPorCodigo.has(m.codigo_norm)) marcasPorCodigo.set(m.codigo_norm,new Set());
+      marcasPorCodigo.get(m.codigo_norm).add(m.marca);}
+    const fila=[...marcasPorCodigo.keys()]
+      .filter(k=>k&&k.length>=4&&k!==alvo);
+    let novos=0;
+    for(let loteN=0;loteN<3&&fila.length&&ids.length<8&&novos<2;loteN++){
+      const lote=fila.splice(0,40);
+      const ms=await pegar(`/rest/v1/membros?codigo_norm=in.(${lote.join(",")})`+
+        `&select=declaracao_id,marca,codigo_norm&limit=1000`);
+      if(!Array.isArray(ms)) break;
+      const candidatos=[...new Set(ms.filter(m=>
+        !vistos.has(m.declaracao_id)&&!idsDiretos.includes(m.declaracao_id)&&
+        [...(marcasPorCodigo.get(m.codigo_norm)||[])]
+          .some(mf=>FM.ponteMarcaPermitida(mf,m.marca)))
+        .map(m=>m.declaracao_id))];
+      if(!candidatos.length) continue;
+      const declCand=await pegar(
+        `/rest/v1/declaracoes?id=in.(${candidatos.join(",")})&select=*`);
+      for(const d of declCand){
+        if(ids.length>=8||novos>=2) break;
+        if(d.fonte==="base-mestra-hifi") continue;
+        vistos.add(d.id); ids.push(d.id); declPorId.set(d.id,d); novos++;
+      }
+    }
+    if(novos){
+      const extras=await pegar(
+        `/rest/v1/membros?declaracao_id=in.(${ids.join(",")})&select=*`);
+      if(Array.isArray(extras)) todos=extras;
+    }
   }
-  if(!ids.length) return {encontrado:false,codigo,sugestoes:[]};
-  const decl=await (await fetchOriginal(`${cfg.url}/rest/v1/declaracoes?id=in.(${ids.join(",")})&select=*`,{headers:h})).json();
-  const todos=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?declaracao_id=in.(${ids.join(",")})&select=*`,{headers:h})).json();
-  const declaracoes=decl.map(d=>{const grupos=new Map();
+  const declaracoes=ids.map(id=>declPorId.get(id)).filter(Boolean).map(d=>{
+    const grupos=new Map();
     for(const m of todos.filter(x=>x.declaracao_id===d.id)){
       if(!grupos.has(m.marca))grupos.set(m.marca,[]);
       grupos.get(m.marca).push({codigo:m.codigo,papel:m.papel,consultado:m.codigo_norm===alvo});}
     return {marca_base:d.marca_base,codigo_base:d.codigo_base,tipo:d.tipo,descricao:d.descricao||"",
             fonte:d.fonte,grupos:[...grupos].map(([marca,codigos])=>({marca,codigos}))};});
-  return {encontrado:true,codigo,declaracoes};
+  return {encontrado:true,codigo,declaracoes,
+          opcoes:opcoes.length>1?opcoesParaTela(opcoes,"nuvem:",totais):undefined};
 }
 async function enviarPlanilhaNuvem(arquivo,cfg,sessao){
   if(!window.XLSX) await new Promise((ok,err)=>{const sc=document.createElement("script");
@@ -481,6 +573,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let ultimo=null;
 let resultadoAtual=null;   // {codigo, org, d0, expandido, selecionado}
+let ultimaEscolha=null;    // {codigo, opcoes} p/ voltar à escolha de colisão
 let itensConfirmacaoAtual=[];
 const CORES_MARCA={TECFIL:["#0057b8","#fff"],WEGA:["#e30613","#fff"],DONALDSON:["#eaf4ff","#004b8d"],
 FLEETGUARD:["#fff","#111"],MANN:["#f7b500","#075e2c"],MAHLE:["#00539f","#fff"],HENGST:["#eaf4ff","#123a73"],
@@ -684,11 +777,13 @@ function apagarHistorico(){
   renderLista("historico");
   toast("Histórico apagado ✓");}
 function ir(codigo){$("q").value=codigo;aba("resultado");buscar();window.scrollTo({top:0,behavior:"smooth"})}
-async function buscar(){
+async function buscar(escolha){
   const codigo=$("q").value.trim(); if(!codigo)return;
   $("painel-resultado").innerHTML='<div class="vazio">Buscando…</div>';
-  const r=await (await fetch("/api/buscar?codigo="+encodeURIComponent(codigo))).json();
+  const r=await (await fetch("/api/buscar?codigo="+encodeURIComponent(codigo)+
+    (escolha?"&escolha="+encodeURIComponent(escolha):""))).json();
   ultimo=r;
+  if(r.ambiguo){ renderEscolha(r); return; }
   if(!r.encontrado){
     $("painel-resultado").innerHTML=`<div class="card vazio">🤔<br><b>${esc(codigo.toUpperCase())} ainda não está na base</b><br>
       Não vamos inventar um similar. Peça a investigação que a gente confere nos catálogos dos fabricantes.
@@ -719,7 +814,7 @@ async function buscar(){
   // Buscou pelo próprio código internacional: já abre a seção dele,
   // senão o código pesquisado sumiria da tela.
   const consultadoIntl=(org.internacionais||[]).some(g=>g.codigos.some(c=>c.consultado));
-  resultadoAtual={codigo,org,d0:r.declaracoes[0],
+  resultadoAtual={codigo,org,d0:r.declaracoes[0],opcoes:r.opcoes||null,
     tipoFonte:r.declaracoes.find(d=>tipoPortugues(d.tipo,d.descricao).selo)||r.declaracoes[0],
     expandido:false,mostrarInternacionais:consultadoIntl,selecionado:null};
   ultimo.grupos=grupos;
@@ -730,6 +825,29 @@ async function buscar(){
   if(r.declaracoes.every(d=>String(d.fonte||"").startsWith("pendente-")))
     pesquisarIA(codigo.toUpperCase());
 }
+// Código que existe em mais de um filtro (marca/tipo diferente, ex.:
+// 5000480 Caterpillar combustível x Ford lubrificante): a pessoa
+// escolhe qual é o dela; os grupos nunca são misturados.
+function renderEscolha(r){
+  ultimaEscolha=r;
+  const codigo=String(r.codigo||"").toUpperCase();
+  $("painel-resultado").innerHTML=`<article class="card">
+    <div class="resultado-topo"><span class="check">?</span><div>
+      <h2>${esc(codigo)} existe em mais de um filtro</h2>
+      <p>Mesmo código, filtros diferentes. Qual é o seu?</p></div></div>
+    ${r.opcoes.map(o=>{
+      const selo=tipoPortugues(o.tipo,o.descricao).selo;
+      const pendente=String(o.fonte||"").startsWith("pendente-");
+      return `<button type="button" class="item opcao-colisao"
+        onclick="escolherFiltro('${esc(o.escolha)}')">
+        <div><b>${esc(o.marca)}${selo?" · "+esc(selo):""}</b>
+        <small>Código ${esc(codigo)}${o.codigoBase?" · "+esc(o.marcaBase||"")+" "+esc(o.codigoBase):""} · ${o.totalCodigos} códigos neste grupo${pendente?" · pendente de confirmação":""}</small></div>
+        <span>›</span></button>`;}).join("")}
+  </article>`;
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function escolherFiltro(escolha){ buscar(escolha); }
+function voltarEscolha(){ if(ultimaEscolha) renderEscolha(ultimaEscolha); }
 function linhasHtml(grupos){
   // Código interno de planilha (ex.: Hifi HF050850) nunca vira linha,
   // mesmo se vier por outro caminho (candidatos da IA).
@@ -808,6 +926,8 @@ function renderResultado(){
       </div>
     </div>
     ${tf.descricao&&!tipoPT.generica?`<div class="desc">${esc(tf.descricao.slice(0,300))}</div>`:""}
+    ${resultadoAtual.opcoes&&resultadoAtual.opcoes.length>1
+      ? `<button type="button" class="btn-largo" onclick="voltarEscolha()">↩ Este código existe em outro filtro — trocar</button>` : ""}
     <div class="similares-barra"><span aria-hidden="true">▽</span><h3>Filtros Similares</h3>
       <span>${semPrincipal||expandido
         ? org.totalMarcas+" marcas · "+org.totalCodigos+" códigos"

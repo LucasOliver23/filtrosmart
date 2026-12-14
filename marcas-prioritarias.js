@@ -134,6 +134,141 @@
     return String(codigo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   }
 
+  // --- Colisão de código (2026-12-14, caso 5000480) ---
+  // O mesmo código pode ser filtros DIFERENTES em marcas diferentes:
+  // 5000480 é Caterpillar combustível (Hifi SN40856) e Ford lubrificante
+  // (Hifi SO128). Código sozinho não identifica filtro: marca e tipo
+  // fazem parte da identidade. Estas funções puras decidem (a) quando a
+  // busca tem que mostrar ESCOLHA em vez de misturar os grupos e
+  // (b) quando um código pode servir de ponte na unificação.
+  var ALIAS_CHAVE = {
+    "TEC FIL": "TECFIL", "MANN HUMMEL": "MANN", "MANN FILTER": "MANN",
+    "FILTROS TURBO": "TURBO FILTROS", "TURBO": "TURBO FILTROS",
+    "HIFI FILTER": "HIFI", "UFI FILTERS": "UFI",
+    "AUTOMOTIV DO BRASIL": "AUTOMOTIV"
+  };
+  function marcaChave(marca) {
+    var canonica = marcaPrincipal(marca);
+    if (canonica) return normalizarMarca(canonica);
+    var chave = normalizarMarca(marca);
+    return ALIAS_CHAVE[chave] || chave;
+  }
+  // Rótulo genérico não é marca: não cria opção própria nem barra ponte.
+  function ehMarcaGenerica(marca) {
+    var chave = marcaChave(marca);
+    return !chave || chave === "SIMILAR" || chave === "CODIGO SIMILAR" ||
+      chave === "CODIGO ORIGINAL" || chave === "ORIGINAL" ||
+      chave === "OEM" || chave === "CRUZAMENTO";
+  }
+  // Ponte de unificação: mesmo código só atravessa para outra declaração
+  // se a marca dele lá é a mesma daqui (alias conta). Marca genérica
+  // (OEM/ORIGINAL/SIMILAR) é curinga: código original citado como
+  // "ORIGINAL" numa planilha e "VOLVO" noutra continua ligando.
+  function ponteMarcaPermitida(marcaFonte, marcaDestino) {
+    if (ehMarcaGenerica(marcaFonte) || ehMarcaGenerica(marcaDestino)) return true;
+    return marcaChave(marcaFonte) === marcaChave(marcaDestino);
+  }
+  // Tipo canônico para comparar identidade (mesmas regras do selo em
+  // português da tela; descrição genérica manda, ex. F_OIL com
+  // "HYDRAULIC FILTER" é HIDRÁULICO). Desconhecido: "" (não separa).
+  function tipoChave(tipo, descricao) {
+    var t = normalizarMarca(tipo), d = normalizarMarca(descricao);
+    var kit = t.indexOf("K ") === 0 || /\bKIT\b/.test(d);
+    var regras = [
+      [/CABIN|CABINE|AR CONDICIONADO|ACTIVATED CARBON/, "AR CONDICIONADO"],
+      [/HYDRAULIC|HIDRAULICO/, "HIDRÁULICO"],
+      [/UREA|UREIA|ARLA/, "ARLA / UREIA"],
+      [/AIR OIL SEPARATOR|SEPARADOR.*AR.*OLEO/, "SEPARADOR AR/ÓLEO"],
+      [/FUEL|PETROL|COMBUSTIVEL/, "COMBUSTÍVEL"],
+      [/GEARBOX|CAMBIO|TRANSMI/, "CÂMBIO"],
+      [/OIL|LUBRIFICANTE|OLEO/, "LUBRIFICANTE"],
+      [/BREATHER|RESPIRO/, "RESPIRO"],
+      [/COOLANT|ARREFECIMENTO/, "ARREFECIMENTO"],
+      [/LIQUID|LIQUIDO/, "LÍQUIDO"],
+      [/\bGAS\b/, "GÁS"],
+      [/AIR|\bAR\b/, "AR"]
+    ];
+    var achado = null, i;
+    if (d && String(descricao || "").length <= 48)
+      for (i = 0; i < regras.length; i++)
+        if (regras[i][0].test(d)) { achado = regras[i][1]; break; }
+    if (!achado && t && t !== "OUTROS" && t !== "MARKETING")
+      for (i = 0; i < regras.length; i++)
+        if (regras[i][0].test(t)) { achado = regras[i][1]; break; }
+    if (!achado) return kit ? "KIT" : "";
+    return kit && achado !== "ARLA / UREIA" ? "KIT " + achado : achado;
+  }
+  // Agrupa as declarações que contêm o código pesquisado em OPÇÕES de
+  // filtro. itens: [{id, marcaAlvo, tipo, descricao, fonte, codigoBase,
+  // marcaBase}] — marcaAlvo é a marca com que o código aparece naquela
+  // declaração. Marca diferente = opção diferente; mesma marca com
+  // tipos conhecidos diferentes = opções diferentes; mesma marca e
+  // mesmo tipo (ou tipo desconhecido) = mesma opção (PSL283 em várias
+  // planilhas, sempre Tecfil). Declaração com marca genérica anexa na
+  // opção única; havendo várias opções, ela é descartada da escolha
+  // (não dá para saber de qual filtro ela fala). Devolve opções com
+  // {chave, marca, tipo, descricao, fonte, codigoBase, marcaBase, ids,
+  // mestra}. 1 opção = busca normal; 2+ = tela de escolha.
+  function opcoesColisao(itens) {
+    var validos = (itens || []).filter(function (x) { return x && x.id != null; });
+    var genericos = validos.filter(function (x) { return ehMarcaGenerica(x.marcaAlvo); });
+    var reais = validos.filter(function (x) { return !ehMarcaGenerica(x.marcaAlvo); });
+    var porMarca = new Map();
+    reais.forEach(function (x) {
+      var chave = marcaChave(x.marcaAlvo);
+      if (!porMarca.has(chave)) porMarca.set(chave, []);
+      porMarca.get(chave).push(x);
+    });
+    var opcoes = [];
+    porMarca.forEach(function (lista) {
+      var tipos = [];
+      lista.forEach(function (x) {
+        var tc = tipoChave(x.tipo, x.descricao);
+        if (tc && tipos.indexOf(tc) < 0) tipos.push(tc);
+      });
+      if (tipos.length <= 1) {
+        opcoes.push(montarOpcao(lista));
+      } else {
+        tipos.forEach(function (tc) {
+          opcoes.push(montarOpcao(lista.filter(function (x) {
+            return tipoChave(x.tipo, x.descricao) === tc;
+          })));
+        });
+        // Tipo desconhecido com 2+ tipos conhecidos: não anexa em
+        // nenhuma (ambíguo de verdade), igual ao genérico.
+      }
+    });
+    if (!opcoes.length && genericos.length) opcoes.push(montarOpcao(genericos));
+    else if (opcoes.length === 1 && genericos.length)
+      opcoes[0] = montarOpcao(opcoes[0].itens.concat(genericos));
+    opcoes.sort(function (a, b) {
+      return (b.mestra ? 1 : 0) - (a.mestra ? 1 : 0) ||
+        a.marca.localeCompare(b.marca, "pt-BR");
+    });
+    return opcoes;
+    function montarOpcao(lista) {
+      var ordenada = lista.slice().sort(function (a, b) {
+        var ma = a.fonte === "base-mestra-hifi" ? 0 : 1;
+        var mb = b.fonte === "base-mestra-hifi" ? 0 : 1;
+        return ma - mb;
+      });
+      var rep = ordenada[0];
+      var comTipo = ordenada.filter(function (x) {
+        return tipoChave(x.tipo, x.descricao);
+      })[0] || rep;
+      return {
+        chave: marcaChave(rep.marcaAlvo) + "|" + tipoChave(comTipo.tipo, comTipo.descricao),
+        marca: String(rep.marcaAlvo || rep.marcaBase || "").trim(),
+        tipo: comTipo.tipo || "", descricao: comTipo.descricao || "",
+        fonte: rep.fonte || "", codigoBase: rep.codigoBase || "",
+        marcaBase: rep.marcaBase || "",
+        ids: ordenada.map(function (x) { return x.id; }),
+        itens: ordenada,
+        mestra: ordenada.some(function (x) { return x.fonte === "base-mestra-hifi"; })
+      };
+    }
+  }
+
   // Código interno de planilha: existe na base para ligar as declarações,
   // mas NÃO é código de produto para mostrar ao usuário (pedido do Lucas
   // em 2026-12-11: na Hifi aparecia HF050850 ao lado do código normal).
@@ -452,7 +587,12 @@
     itensConfirmacao: itensConfirmacao,
     linkOficial: linkOficial,
     limparHistorico: limparHistorico,
-    candidatosParecidos: candidatosParecidos
+    candidatosParecidos: candidatosParecidos,
+    marcaChave: marcaChave,
+    ehMarcaGenerica: ehMarcaGenerica,
+    ponteMarcaPermitida: ponteMarcaPermitida,
+    tipoChave: tipoChave,
+    opcoesColisao: opcoesColisao
   };
   global.FiltroSmartMarcas = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
