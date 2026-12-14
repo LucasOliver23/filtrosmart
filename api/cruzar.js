@@ -6,7 +6,7 @@
 // Só entra código que apareceu na página oficial (com fonte); nada
 // é inventado. Se SUPABASE_SERVICE_ROLE_KEY estiver na Vercel, o
 // cruzamento é salvo na base (fonte "cruzamento-oficial").
-const norm = c => String(c || "").toUpperCase().replace(/\s+/g, "").trim();
+const norm = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const limpo = c => String(c || "").replace(/\s+/g, " ").trim().toUpperCase();
 
 async function pegar(url, prazo) {
@@ -26,80 +26,143 @@ const texto = html => html.replace(/<script[\s\S]*?<\/script>/gi, " ")
   .replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")
   .replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
 
+
+// Token EXATO: candidato [A-Z0-9]+([/.-][A-Z0-9]+)* normalizado igual
+// ao código. Substring na página inteira NÃO vale: o título da busca
+// ecoa o termo ("Você pesquisou por SJ14288") e fazia qualquer página
+// "citar" o código, salvando os 6 primeiros produtos genéricos
+// (Unifilter FSJS1/FSJS2/... no SJ14288). Citação tem que estar no
+// segmento do produto.
+const citaExato = (trecho, cod) => {
+  const alvo = norm(cod);
+  return (String(trecho || "").toUpperCase()
+    .match(/[A-Z0-9]+(?:[/.-][A-Z0-9]+)*/g) || [])
+    .some(t => norm(t) === alvo);
+};
+// Segmentos por link de produto: texto do link até o próximo produto.
+const segmentosProduto = (html, reLink) => {
+  const ms = [...html.matchAll(reLink)];
+  return ms.map((m, i) => ({ codigo: m[1].toUpperCase().replace(/-/g, ""),
+    trecho: texto(html.slice(m.index, i + 1 < ms.length ? ms[i + 1].index : undefined)) }));
+};
+
 // Cada fonte: monta a busca e extrai [{marca,codigo}] da página.
 const FONTES = [
   { marca: "Motorfix",
     url: c => "https://www.motorfix.com.br/?s=" + encodeURIComponent(c),
     extrair(html, cod) {
-      let t = texto(html).replace(/&nbsp;/g, " ").replace(/([A-Z0-9])C[óo]digo/g, "$1 Código");
+      // Página de busca pode trazer VÁRIOS produtos (ex.: SJ14288 traz
+      // ACM353CA, ACM488CA e ACM288CA). Cada produto é analisado
+      // separado: só entra se o código pesquisado é token EXATO no
+      // título, original ou similar DELE (BSJ14288 não é SJ14288).
+      // "Código original:"/"Código similar:" são rótulos, nunca marca
+      // (original vazio fazia "CÓDIGO SIMILAR" virar marca).
+      let t = texto(html).replace(/&nbsp;/g, " ").replace(/&#\d+;/g, " ")
+        .replace(/([A-Z0-9])C[óo]digo/g, "$1 Código");
       const ini = t.indexOf("Resultados da busca:");
-      if (ini >= 0) t = t.slice(ini, ini + 600);
-      // Só aceita se o código pesquisado é o título, original ou similar
-      // DESTE produto — busca que traz outro filtro não entra.
-      const cabeca = t.split(/ALGUMAS APLICA/i)[0];
-      if (!norm(cabeca).includes(norm(cod))) return [];
-      const achados = [];
-      const re = /C[óo]digo (?:original|similar):\s*([A-ZÀ-Ú][A-ZÀ-Ú ]{1,25}?):\s*([A-Z0-9][A-Z0-9./-]{2,20})/gi;
-      let m;
-      while ((m = re.exec(t))) { if (!/APLICA/i.test(m[1]) && /\d/.test(m[2])) achados.push({ marca: limpo(m[1]), codigo: limpo(m[2]) }); }
-      // Formato sem marca: "Código original: 53C0066 Código similar: TEH-0066, SH 60659"
-      const orig = t.match(/C[óo]digo original:\s*([A-Z0-9][A-Z0-9./-]{2,20})/i);
-      const sim = t.match(/C[óo]digo similar:\s*([^A]+?)(?=ALGUMAS|APLICA|$)/i);
-      if (orig && /\d/.test(orig[1]) && !achados.some(a => norm(a.codigo) === norm(orig[1])))
-        achados.push({ marca: "ORIGINAL", codigo: limpo(orig[1]) });
-      if (sim) for (const parte of sim[1].split(",")) {
-        const c = limpo(parte).replace(/\s+/g, "");
-        if (/^[A-Z]{1,4}-?\d{3,}$/.test(c) && !achados.some(a => norm(a.codigo) === norm(c)))
-          achados.push({ marca: "SIMILAR", codigo: c });
+      if (ini >= 0) t = t.slice(ini);
+      const alvo = norm(cod);
+      // Marca inferida só por prefixo conhecido e inequívoco; resto
+      // fica "SIMILAR"/"ORIGINAL", sem inventar marca.
+      const inferir = c =>
+        /^AC[AP]\d|^PS[CL]\d|^ARL\d|^ARS\d|^AS\d|^GI\d/.test(c) ? "TECFIL" :
+        /^AKX\d|^WAP\d|^WO\d|^JFO\d/.test(c) ? "WEGA" :
+        /^CUK\d|^WK\d|^W\d{3}/.test(c) ? "MANN" :
+        /^AF\d{4}/.test(c) ? "FLEETGUARD" : null;
+      const achados = [], vistos = new Set();
+      const add = (marca, codigo) => {
+        const c = limpo(codigo).replace(/\s+/g, "");
+        if (!/\d/.test(c) || /^(CODIGO|CÓDIGO)/.test(norm(marca))) return;
+        const k = norm(marca + c);
+        if (!vistos.has(k)) { vistos.add(k); achados.push({ marca, codigo: c }); }
+      };
+      // Lista de códigos de um rótulo: "TECFIL: PSC874 | WEGA: FCD2173",
+      // "NISSAN: 1640000Q2M,1640000Q3K" ou "ACA614, AKX4595, SJ14288".
+      const lista = (trecho, padrao) => {
+        const pares = [...trecho.matchAll(/([A-ZÀ-Ú][A-ZÀ-Ú ]{1,25}?):\s*([A-Z0-9][A-Z0-9./-]*(?:\s*,\s*[A-Z0-9][A-Z0-9./-]*)*)/g)]
+          .filter(m => !/CODIGO|CÓDIGO|APLICA/i.test(m[1]));
+        if (pares.length) for (const m of pares)
+          for (const c of m[2].split(",")) add(limpo(m[1]), c);
+        else for (const parte of trecho.replace(/\b([A-Z]{1,4})\s+(\d{3,})\b/g, "$1$2").split(/[,|]/)) {
+          const c = limpo(parte).split(/\s+/)[0] || "";
+          if (/^[A-Z0-9][A-Z0-9./-]{2,}$/.test(c)) add(inferir(c) || padrao, c);
+        }
+      };
+      // Produtos: título (sufixo de até 2 letras: ACM288CA) + data/Código.
+      const reTit = /(?:^|\s)([A-Z]{1,4}\d{3,5}[A-Z]{0,2})\s+(?=\d{1,2}(?:st|nd|rd|th)\s|C[óo]digo)/g;
+      const titulos = [...t.matchAll(reTit)];
+      const segmentos = titulos.length
+        ? titulos.map((m, i) => ({ titulo: m[1].toUpperCase(),
+            corpo: t.slice(m.index, i + 1 < titulos.length ? titulos[i + 1].index : undefined) }))
+        : [{ titulo: null, corpo: t }];
+      for (const seg of segmentos) {
+        const corpo = seg.corpo.split(/ALGUMAS APLICA/i)[0];
+        const orig = corpo.match(/C[óo]digo original:\s*([\s\S]*?)(?=C[óo]digo similar:|$)/i);
+        const sim = corpo.match(/C[óo]digo similar:\s*([\s\S]*?)$/i);
+        const tokens = [seg.titulo, ...((orig ? orig[1] : "") + "," + (sim ? sim[1] : ""))
+          .split(/[,|:\s]+/)].filter(Boolean).map(norm);
+        if (!tokens.includes(alvo)) continue; // token exato, sem substring
+        if (seg.titulo) add("MOTORFIX", seg.titulo);
+        if (orig) lista(orig[1], "ORIGINAL");
+        if (sim) lista(sim[1], "SIMILAR");
       }
-      // Título do produto Motorfix logo após "Resultados da busca: CODIGO TITULO"
-      const tit = t.match(/Resultados da busca:\s*\S+\s+([A-Z]{1,4}\d{3,5}[A-Z]?)\b/i);
-      if (tit && achados.length) achados.push({ marca: "MOTORFIX", codigo: tit[1].toUpperCase() });
       return achados;
     } },
   { marca: "Tecfil",
     url: c => "https://catalogo.tecfil.com.br/busca?termo=" + encodeURIComponent(c),
     extrair(html, cod) {
-      if (!norm(texto(html)).includes(norm(cod))) return [];
+      // Só produto cujo segmento cita o código exato (ou é ele mesmo).
       const achados = [], vistos = new Set();
-      const re = /\/produto\/([A-Z]{1,4}\d{3,5}[A-Z]?)\b/gi;
-      let m;
-      while ((m = re.exec(html)) && achados.length < 6) {
-        const c = m[1].toUpperCase();
-        if (!vistos.has(c)) { vistos.add(c); achados.push({ marca: "TECFIL", codigo: c }); }
+      for (const seg of segmentosProduto(html, /\/produto\/([A-Z]{1,4}\d{3,5}[A-Z]?)\b/gi)) {
+        if (achados.length >= 6) break;
+        if (norm(seg.codigo) !== norm(cod) && !citaExato(seg.trecho, cod)) continue;
+        if (!vistos.has(seg.codigo)) { vistos.add(seg.codigo);
+          achados.push({ marca: "TECFIL", codigo: seg.codigo }); }
       }
       return achados;
     } },
   { marca: "Unifilter",
     url: c => "https://unifilter.com.br/?s=" + encodeURIComponent(c) + "&post_type=product",
     extrair(html, cod) {
-      if (!norm(texto(html)).includes(norm(cod))) return [];
-      const achados = [], vistos = new Set();
-      const re = /\/produto\/([a-z0-9-]{4,25})\//gi;
-      let m;
-      while ((m = re.exec(html)) && achados.length < 6) {
-        const c = m[1].toUpperCase().replace(/-/g, "");
-        if (/\d/.test(c) && !vistos.has(c)) { vistos.add(c); achados.push({ marca: "UNIFILTER", codigo: c }); }
+      // Só produto cujo segmento cita o código exato, ou cujo slug é o
+      // código com prefixo/sufixo Unifilter (UARS9840F p/ ARS9840).
+      // Busca sem resultado devolve produtos genéricos: sem citação no
+      // segmento, nada entra (FSJS1 etc. no SJ14288).
+      const achados = [], vistos = new Set(), alvo = norm(cod);
+      for (const seg of segmentosProduto(html, /\/produto\/([a-z0-9-]{4,25})\//gi)) {
+        if (achados.length >= 6) break;
+        const slug = norm(seg.codigo);
+        const embute = slug === alvo || slug === "U" + alvo ||
+          slug === alvo + "F" || slug === alvo + "P" ||
+          slug === "U" + alvo + "F" || slug === "U" + alvo + "P";
+        if (!embute && !citaExato(seg.trecho, cod)) continue;
+        if (/\d/.test(seg.codigo) && !vistos.has(seg.codigo)) {
+          vistos.add(seg.codigo);
+          achados.push({ marca: "UNIFILTER", codigo: seg.codigo }); }
       }
       return achados;
     } },
   { marca: "Turbo Filtros",
     url: c => "https://www.filtrosturbo.com.br/?s=" + encodeURIComponent(c),
     extrair(html, cod) {
-      const t = texto(html);
-      if (!norm(t).includes(norm(cod))) return [];
-      const achados = [], vistos = new Set();
-      const re = /\b(TB[A-Z]?\d{3,5})\b/g;
-      let m;
-      while ((m = re.exec(t)) && achados.length < 6) {
-        if (!vistos.has(m[1])) { vistos.add(m[1]); achados.push({ marca: "TURBO FILTROS", codigo: m[1] }); }
+      // Código TB só entra se a janela ao redor dele cita o código
+      // exato (não basta a página ecoar o termo da busca).
+      const t = texto(html).replace(
+        /(pesquisou por|resultados da busca|busca por|search results? for)\s*:?\s*[A-Z0-9./-]+/gi, " "),
+        achados = [], vistos = new Set();
+      for (const m of t.matchAll(/\b(TB[A-Z]?\d{3,5})\b/g)) {
+        if (achados.length >= 6) break;
+        const janela = t.slice(Math.max(0, m.index - 300), m.index + 300);
+        if (norm(m[1]) !== norm(cod) && !citaExato(janela, cod)) continue;
+        if (!vistos.has(m[1])) { vistos.add(m[1]);
+          achados.push({ marca: "TURBO FILTROS", codigo: m[1] }); }
       }
       return achados;
     } },
   { marca: "Fleetguard",
     url: c => "https://www.fleetguard.com/product/" + encodeURIComponent(c),
     extrair(html, cod) {
-      return norm(texto(html)).includes(norm(cod))
+      return citaExato(texto(html), cod)
         ? [{ marca: "FLEETGUARD", codigo: limpo(cod) }] : [];
     } },
 ];
