@@ -740,8 +740,8 @@ async function atualizarStats(tentativa){
     // nao mostrar 0 enganoso; manter – e tentar de novo 1x em 5s.
     if(!total(m)&&!tentativa){setTimeout(()=>atualizarStats(1),5000);return;}
     // Codigos/catalogos vem da contagem viva (inclui cruzamentos/vinculos
-    // extras fora da Base Mestra); catalogos subtrai 1 = registro stats.
-    const catalogos=total(d)-(stats?1:0);
+    // extras fora da Base Mestra); catalogos subtrai registro stats e pendentes.
+    const catalogos=total(d)-(stats?1+(stats.pendentes||0):0); // stats + pendentes fora
     $("st-codigos").textContent=total(m)?total(m).toLocaleString("pt-BR"):"–";
     $("st-decl").textContent=catalogos>0?catalogos.toLocaleString("pt-BR"):"–";
     $("st-marcas").textContent=stats&&stats.marcas?stats.marcas.toLocaleString("pt-BR"):"–"; return;
@@ -1074,17 +1074,30 @@ async function pesquisarIA(codigo){
         Enquanto isso, valem os parecidos da base acima e o
         <b>Pedir investigação</b> abaixo.</div>`;
     }else if((r.candidatos||[]).length){
-      blocoIa+=`<h3 style="margin-top:18px">🌐 Candidatos da internet</h3>
-        <p>${esc(r.aviso||"Candidato encontrado na internet, ainda não confirmado na base.")}</p>
+      // Cartao rico tipo "visao geral": tipo, aplicacao, equivalencias
+      // com fonte clicavel (foto/produto), medidas. Tudo com fonte.
+      const rs=r.resumo||{};
+      blocoIa+=`<h3 style="margin-top:18px">🌐 O que a internet diz de ${esc(codigo)}</h3>
+        <p><span class="selo" style="background:#fff0c2;color:#9a4b00;border-color:#f2cf7e">não confirmado — confira na fonte</span></p>
+        ${rs.tipo?`<p><b>Tipo:</b> ${esc(rs.tipo)}</p>`:""}
+        ${rs.aplicacao?`<p><b>Aplicação:</b> ${esc(rs.aplicacao)}</p>`:""}
+        ${rs.medidas?`<p><b>Medidas:</b> ${esc(rs.medidas)}</p>`:""}
+        ${rs.fonte?`<p><small>Fonte do resumo: <a class="ia-fonte" href="${esc(rs.fonte)}" target="_blank" rel="noopener noreferrer">ver na fonte (foto/produto) ›</a></small></p>`:""}
+        <p><b>Equivalências encontradas:</b></p>
         <div class="ia-lista">${r.candidatos.map(x=>`
           <div class="ia-item">
             <b>${esc(x.marca)} ${esc(x.codigo)}</b>
+            ${x.aplicacao?`<small>Aplicação: ${esc(x.aplicacao)}</small>`:""}
+            ${x.medidas?`<small>Medidas: ${esc(x.medidas)}</small>`:""}
             ${x.trecho?`<small>${esc(x.trecho)}</small>`:""}
-            <small>Fonte: <a class="ia-fonte" href="${esc(x.fonte)}" target="_blank" rel="noopener noreferrer">${esc(x.fonte)}</a></small>
+            <small><a class="ia-fonte" href="${esc(x.fonte)}" target="_blank" rel="noopener noreferrer">📷 Ver foto/produto na fonte ›</a></small>
           </div>`).join("")}</div>
-        <p style="font-size:12px">O link da fonte só abre se você tocar nele.
-        Candidato da internet <b>não entra na base sozinho</b>: confira no
-        catálogo e peça a investigação para o dono cadastrar.</p>`;
+        <p style="font-size:12px">Informação da internet <b>não entra na base sozinha</b>.
+        Confira a foto/medidas na fonte e avise o dono:</p>
+        <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:8px">
+          <button type="button" onclick="avisarIA('${esc(codigo)}','confirmado pelo cliente na fonte: ${esc(r.candidatos.map(x=>x.marca+" "+x.codigo).join(", "))}')">✓ Confere na fonte</button>
+          <button type="button" onclick="avisarIA('${esc(codigo)}','NAO bate na fonte: ${esc(r.candidatos.map(x=>x.marca+" "+x.codigo).join(", "))}')">⚠ O código não bate</button>
+        </div>`;
     }else{
       blocoIa+=`<div class="ia-aviso">🤖 ${esc(r.aviso||"A IA pesquisou e não achou candidato com fonte para esse código.")}
         Peça a investigação abaixo que a gente confere nos catálogos.</div>`;
@@ -1099,6 +1112,10 @@ async function pesquisarIA(codigo){
     <span class="selo" style="background:#fff0c2;color:#9a4b00;border-color:#f2cf7e">não confirmado · confira antes de vender</span></div>
     ${blocoIa}${blocoBase}</div>`;
 }
+async function avisarIA(codigo,obs){
+  await fetch("/api/pedido",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({codigo,observacao:"IA internet: "+obs})});
+  toast("Aviso registrado para o dono ✓");}
 async function pedir(ev){ev.preventDefault();const f=new FormData(ev.target);
   await fetch("/api/pedido",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({codigo:$("q").value.trim().toUpperCase(),marca:f.get("marca"),
