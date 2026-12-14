@@ -442,12 +442,17 @@ async function enviarPlanilhaNuvem(arquivo,cfg,sessao){
     sc.onload=ok;sc.onerror=err;document.head.appendChild(sc);});
   const wb=XLSX.read(await arquivo.arrayBuffer());
   const linhas=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
-  const cab=linhas[0].map(c=>String(c).toUpperCase().trim());
   const MARCAS=["TECFIL","WEGA","MAHLE","MANN","HENGST","FLEETGUARD","DONALDSON","FRAM","BOSCH","PARKER","UFI","WIX","BALDWIN","HIFI","VOX","SAKURA","MOTORFIX","UNIFILTER","OEM"];
-  const colunas=cab.map((c,i)=>({i,marca:MARCAS.find(m=>c.includes(m))})).filter(x=>x.marca);
+  const marcaArquivo=MARCAS.find(m=>arquivo.name.toUpperCase().includes(m))||"ORIGINAL";
+  let cabIdx=0,colunas=[];
+  for(let r=0;r<Math.min(15,linhas.length);r++){
+    const cab=linhas[r].map(c=>String(c).toUpperCase().trim());
+    const cols=cab.map((c,i)=>({i,marca:MARCAS.find(m=>c.includes(m))||(c.includes("REFER")&&c.includes("ORIGEM")?"ORIGINAL":(c.includes("PRODUTO")||c==="CODIGO"||c.includes("CÓDIGO"))?marcaArquivo:null)})).filter(x=>x.marca);
+    if(cols.length>colunas.length){colunas=cols;cabIdx=r;}
+  }
   if(colunas.length<1) throw new Error("não reconheci as marcas no cabeçalho da planilha");
   const h={apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token,"Content-Type":"application/json"};
-  const registros=linhas.slice(1).map(l=>colunas.map(c=>({marca:c.marca,codigo:String(l[c.i]||"").trim()})).filter(x=>x.codigo)).filter(r=>r.length);
+  const registros=linhas.slice(cabIdx+1).map(l=>colunas.map(c=>({marca:c.marca,codigo:String(l[c.i]||"").trim()})).filter(x=>x.codigo)).filter(r=>r.length);
   const indice=new Map(), existentes=new Set();
   for(let off=0;;off+=1000){
     const rows=await (await fetchOriginal(`${cfg.url}/rest/v1/membros?select=declaracao_id,marca,codigo_norm&limit=1000&offset=${off}`,{headers:h})).json();
