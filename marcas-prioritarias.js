@@ -618,7 +618,7 @@
     return achados.slice(0, limite || 8);
   }
 
-  // ---- Por Veículo (Wega leve/pesada/moto principal + Tecfil conferência) ----
+  // ---- Por Veículo (Tecfil site principal + Wega onde não cobre) ----
   // Busca texto livre "gol 1.0 2015": separa ano e motor, o resto é
   // modelo/montadora. Nunca chuta: se sobrar mais de uma linha com
   // filtros diferentes, a tela mostra as opções para escolher.
@@ -661,6 +661,8 @@
       q.tokens.forEach(function (t) {
         if (modelo.split(" ").indexOf(t) >= 0) pontos += 50;
         else if (modelo.indexOf(t) === 0 || modelo.indexOf(" " + t) >= 0) pontos += 40;
+        // "cg 160" acha "CG160" (modelo grudado na fonte Tecfil).
+        else if (modelo.replace(/ /g, "").indexOf(t) >= 0) pontos += 35;
         else if (montadora.split(" ").indexOf(t) >= 0) pontos += 15;
         else if (descricao.indexOf(t) >= 0) pontos += 8;
         else if (motorTxt.indexOf(t) >= 0) pontos += 8;
@@ -682,6 +684,8 @@
         pontos += 30;
         if (ate - de <= 6) pontos += 6; // faixa curta = mais específico
       }
+      // Tecfil site (atualizado) na frente da Wega 2023 em empate.
+      if (v.fonte_marca === "Tecfil") pontos += 5;
       achados.push({ veiculo: v, pontos: pontos, motorExato: motorExato });
     });
     // Motor confirmado na fonte manda sobre motor não informado.
