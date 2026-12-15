@@ -175,6 +175,17 @@
     border:1px solid var(--line);background:#fff;font-size:16px;font-weight:700;color:var(--ink)}
   .veiculo-titulo{font-size:clamp(21px,4vw,27px);font-weight:900;line-height:1.15}
   .veiculo-sub{color:var(--mut);margin-top:4px;line-height:1.5}
+  /* Voltar às versões sem recarregar (pedido do Lucas 2026-12-15):
+     botão óbvio no topo do resultado; a versão aberta fica marcada
+     na lista ao voltar. */
+  .veiculo-voltar{display:inline-flex;align-items:center;gap:6px;min-height:44px;
+    padding:10px 16px;margin-bottom:10px;border-radius:999px;cursor:pointer;
+    border:1.5px solid #9ec9f5;background:#eef6ff;color:#075fb8;
+    font:inherit;font-size:15px;font-weight:800}
+  .veiculo-voltar:active{background:#dceeff}
+  .opcao-colisao.selecionada{border-color:#0877e8;background:#eef6ff;
+    box-shadow:0 0 0 1.5px #0877e8 inset}
+  .opcao-colisao .aberta{color:#075fb8;font-weight:800}
   /* Cartões por categoria compactos (pedido do Lucas 2026-12-15):
      título e código Tecfil na mesma linha, similares em linhas
      baixas com marca+código lado a lado. */
@@ -1706,6 +1717,9 @@ async function pedir(ev){ev.preventDefault();const f=new FormData(ev.target);
 // ---- Por Veículo: dados do Catálogo de Aplicação Tecfil Linha Leve,
 // em aplicacoes.json.gz (arquivo do site; agente não apaga nem altera).
 let APLICACOES=null, veiculosOpcoes=[];
+// Contexto da lista de versões (busca ou seletores) para o botão
+// "Voltar às versões" reabrir a mesma lista sem recarregar a página.
+let veiculoContexto=null, veiculoSelecionado=-1, veiculoTela=null;
 const cacheSimilaresVeiculo=new Map();
 async function carregarAplicacoes(){
   if(APLICACOES) return APLICACOES;
@@ -1738,22 +1752,56 @@ function rotuloVeiculo(v){
   return [v.montadora,v.modelo,v.motor,anos?`(${anos})`:"",
           v.descricao,v.combustivel].filter(Boolean).join(" · ");
 }
-function renderOpcoesVeiculo(lista,titulo){
+function renderOpcoesVeiculo(lista,titulo,contexto){
   veiculosOpcoes=lista;
+  veiculoContexto={titulo,...(contexto||{})};
+  veiculoTela="opcoes";
+  try{history.replaceState({fsVeiculo:"opcoes"},"",location.href);}catch(e){}
   $("veiculo-resultado").innerHTML=`<p class="veiculo-sub"><b>${esc(titulo)}</b></p>`+
-    lista.map((v,i)=>`<button type="button" class="item opcao-colisao"
+    lista.map((v,i)=>`<button type="button" class="item opcao-colisao${i===veiculoSelecionado?" selecionada":""}"
+      ${i===veiculoSelecionado?'aria-current="true"':""}
       onclick="mostrarVeiculo(${i})"><div><b>${esc(v.montadora)} ${esc(v.modelo)} ${esc(v.motor)}</b>
       <small>${esc([v.ano_de&&v.ano_ate?v.ano_de+" – "+v.ano_ate:"",
-        v.descricao,v.combustivel].filter(Boolean).join(" · "))}</small></div>
+        v.descricao,v.combustivel].filter(Boolean).join(" · "))}${
+        i===veiculoSelecionado?' · <span class="aberta">versão que você abriu</span>':""}</small></div>
       <span>›</span></button>`).join("");
 }
 async function listarVersoesVeiculo(){
   await carregarAplicacoes();
   const montadora=$("veiculo-montadora").value, modelo=$("veiculo-modelo").value;
   if(!montadora||!modelo) return;
+  veiculoSelecionado=-1;
   const lista=APLICACOES.veiculos.filter(v=>v.montadora===montadora&&v.modelo===modelo);
-  renderOpcoesVeiculo(lista,"Qual é o seu? Motor e ano mudam o filtro:");
+  renderOpcoesVeiculo(lista,`Versões do ${modelo} — qual é o seu? Motor e ano mudam o filtro:`,
+    {montadora,modelo});
 }
+// Volta à lista de versões guardada (mesma busca/seletores), sem
+// recarregar. Se a versão entrou no histórico, usa o voltar do
+// navegador para os dois botões ficarem em sincronia.
+function mostrarOpcoesGuardadas(){
+  if(!veiculosOpcoes.length||!veiculoContexto) return;
+  const c=veiculoContexto;
+  if(c.consulta!=null) $("veiculo-q").value=c.consulta;
+  if(c.montadora){
+    $("veiculo-montadora").value=c.montadora;
+    preencherModelosVeiculo();
+    if(c.modelo) $("veiculo-modelo").value=c.modelo;
+  }
+  renderOpcoesVeiculo(veiculosOpcoes,c.titulo,c);
+  window.scrollTo({top:$("painel-aplicacoes").offsetTop,behavior:"smooth"});
+}
+function voltarVersoesVeiculo(){
+  if(history.state&&history.state.fsVeiculo==="detalhe") history.back();
+  else mostrarOpcoesGuardadas();
+}
+window.addEventListener("popstate",e=>{
+  if($("painel-aplicacoes").hidden) return;
+  if(veiculoTela==="detalhe"&&(!e.state||e.state.fsVeiculo!=="detalhe"))
+    mostrarOpcoesGuardadas();
+  else if(veiculoTela==="opcoes"&&e.state&&e.state.fsVeiculo==="detalhe"&&
+          veiculoSelecionado>=0)
+    mostrarVeiculo(veiculoSelecionado,{semHistorico:true});
+});
 async function buscarVeiculo(){
   if(!temSessao()){atualizarBoasVindas();toast("Entre com sua conta para pesquisar");return;}
   const consulta=$("veiculo-q").value.trim(); if(!consulta) return;
@@ -1772,9 +1820,16 @@ async function buscarVeiculo(){
   // diferentes: pergunta, nunca chuta motor/versão.
   const assinaturas=new Set(achados.map(v=>
     FM.assinaturaFiltros(v,FM.cambioDoVeiculo(APLICACOES.cambio,v))));
-  if(assinaturas.size===1){ veiculosOpcoes=achados; mostrarVeiculo(0); return; }
+  veiculoSelecionado=-1;
+  if(assinaturas.size===1){
+    // Caiu direto numa versão: guarda as opções da busca para o
+    // botão "Voltar às versões" mostrar o que a busca encontrou.
+    veiculosOpcoes=achados;
+    veiculoContexto={titulo:`Opções encontradas para “${consulta}”:`,consulta};
+    mostrarVeiculo(0); return;
+  }
   renderOpcoesVeiculo(achados.slice(0,12),
-    "Achamos mais de uma opção — qual é o seu?");
+    "Achamos mais de uma opção — qual é o seu?",{consulta});
 }
 async function similaresCategoria(codigo){
   if(cacheSimilaresVeiculo.has(codigo)) return cacheSimilaresVeiculo.get(codigo);
@@ -1792,8 +1847,12 @@ async function similaresCategoria(codigo){
   cacheSimilaresVeiculo.set(codigo,itens);
   return itens;
 }
-async function mostrarVeiculo(indice){
+async function mostrarVeiculo(indice,opcoes){
   const v=veiculosOpcoes[indice]; if(!v) return;
+  veiculoSelecionado=indice; veiculoTela="detalhe";
+  if(!opcoes||!opcoes.semHistorico){
+    try{history.pushState({fsVeiculo:"detalhe"},"",location.href);}catch(e){}
+  }
   const categorias=[
     ["oleo","🛢 Filtro de óleo","oleo2","Universal/alternativa"],
     ["ar","🌬 Filtro de ar do motor","ar2","Alternativa"],
@@ -1856,6 +1915,7 @@ async function mostrarVeiculo(indice){
   }
   const cartoes=cartoesLista.join("");
   $("veiculo-resultado").innerHTML=`
+    <button type="button" class="veiculo-voltar" onclick="voltarVersoesVeiculo()">← Voltar às versões${v.modelo?` do ${esc(v.modelo)}`:""}</button>
     <h3 class="veiculo-titulo">${esc(v.montadora)} ${esc(v.modelo)} ${esc(v.motor)}</h3>
     <p class="veiculo-sub">${esc([v.ano_de&&v.ano_ate?v.ano_de+" – "+v.ano_ate:"",
       v.descricao,v.combustivel].filter(Boolean).join(" · "))}
