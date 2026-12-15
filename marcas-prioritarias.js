@@ -317,23 +317,70 @@
     return !!c && normalizarMarca(c.papel || "") === "INTERNACIONAL";
   }
 
+  // Código interno/original de marca principal (pedido do Lucas em
+  // 2026-12-15, caso PEL733/SO9085): a matriz Hifi lista número interno
+  // junto do comercial (MAHLE 72486361 ao lado de OX1237D, HENGST
+  // 1406110000 ao lado de E957HD505, variante OX1237DECO). O agente
+  // marca papel="interno"; esta regra repete a proteção na tela para a
+  // base embutida/cruzamento salvo não mostrar também. Só esconde se
+  // já existe código comercial da mesma marca no resultado (começa
+  // com letra); único código da marca fica visível. UFI fora: o
+  // comercial UFI é numérico com pontos (27.535.00).
+  var MARCAS_INTERNO = { Mahle: 1, Mann: 1, Hengst: 1, Donaldson: 1, Fleetguard: 1 };
+  function suspeitoInternoMarca(canonica, codigo, codigosMarca) {
+    var c = normCodigo(codigo);
+    if (/^\d{6,}$/.test(c)) return true;
+    if (canonica === "Hengst" && /^\d{6,}B$/.test(c)) return true;
+    if (canonica === "Fleetguard" && /^\d{5,}[SC]$/.test(c)) return true;
+    if (canonica === "Mahle" && /ECO$/.test(c) &&
+        codigosMarca && codigosMarca.has(c.slice(0, -3))) return true;
+    return false;
+  }
+  // MD-#### não é UFI: é ALCO FILTERS (coluna UFI da planilha Hengst
+  // traz 170 MD-####; catálogo Hifi: ALCO MD-3023 -> SO9085).
+  function ehAlcoMd(canonica, codigo) {
+    return canonica === "UFI" && /^MD\d{3,4}[A-Z]?$/.test(normCodigo(codigo));
+  }
+
   function organizarGrupos(grupos) {
+    // Pré-passe: códigos por marca principal, para saber se já existe
+    // comercial da marca (só então o número interno some da tela).
+    var codigosPorMarca = new Map();
+    (grupos || []).forEach(function (g) {
+      var canonica = marcaPrincipal(g.marca);
+      if (!canonica || !MARCAS_INTERNO[canonica]) return;
+      if (!codigosPorMarca.has(canonica)) codigosPorMarca.set(canonica, new Set());
+      (g.codigos || []).forEach(function (c) {
+        if (!ehCodigoInterno(g.marca, c)) codigosPorMarca.get(canonica).add(normCodigo(c.codigo));
+      });
+    });
+    var temComercial = new Map();
+    codigosPorMarca.forEach(function (codigos, canonica) {
+      temComercial.set(canonica, Array.from(codigos).some(function (c) {
+        return /^[A-Z]/.test(c) && !suspeitoInternoMarca(canonica, c, codigos);
+      }));
+    });
     var porChave = new Map();
     var porChaveIntl = new Map();
     (grupos || []).forEach(function (g) {
-      var canonica = marcaPrincipal(g.marca);
-      var exibicao = canonica || String(g.marca || "").trim();
-      var chave = canonica ? "P:" + canonica : "O:" + normalizarMarca(g.marca);
-      if (!porChave.has(chave)) {
-        porChave.set(chave, { marca: exibicao, principal: !!canonica, codigos: [], vistos: new Set() });
-      }
-      if (!porChaveIntl.has(chave)) {
-        porChaveIntl.set(chave, { marca: exibicao, principal: !!canonica, codigos: [], vistos: new Set() });
-      }
-      var grupo = porChave.get(chave);
-      var grupoIntl = porChaveIntl.get(chave);
+      var canonicaBase = marcaPrincipal(g.marca);
       (g.codigos || []).forEach(function (c) {
         if (ehCodigoInterno(g.marca, c)) return;
+        // MD-#### rotulado UFI aparece como ALCO (mostrar todos).
+        var alco = ehAlcoMd(canonicaBase, c.codigo);
+        var canonica = alco ? null : canonicaBase;
+        var exibicao = alco ? "ALCO" : (canonica || String(g.marca || "").trim());
+        var chave = canonica ? "P:" + canonica : "O:" + normalizarMarca(exibicao);
+        if (!porChave.has(chave)) {
+          porChave.set(chave, { marca: exibicao, principal: !!canonica, codigos: [], vistos: new Set() });
+        }
+        if (!porChaveIntl.has(chave)) {
+          porChaveIntl.set(chave, { marca: exibicao, principal: !!canonica, codigos: [], vistos: new Set() });
+        }
+        var grupo = porChave.get(chave);
+        var grupoIntl = porChaveIntl.get(chave);
+        if (canonica && MARCAS_INTERNO[canonica] && temComercial.get(canonica) &&
+            suspeitoInternoMarca(canonica, c.codigo, codigosPorMarca.get(canonica))) return;
         var k = normCodigo(c.codigo);
         if (!k) return;
         var destino = ehInternacional(c) ? grupoIntl : grupo;
@@ -581,6 +628,8 @@
     marcaPrincipal: marcaPrincipal,
     ehCodigoInterno: ehCodigoInterno,
     ehInternacional: ehInternacional,
+    suspeitoInternoMarca: suspeitoInternoMarca,
+    ehAlcoMd: ehAlcoMd,
     prioridade: prioridade,
     organizarGrupos: organizarGrupos,
     gruposVisiveis: gruposVisiveis,
