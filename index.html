@@ -171,6 +171,10 @@
   .veiculo-busca input[type=search]{flex:1;min-width:0;padding:16px;border-radius:14px;
     border:2px solid #9ec9f5;font-size:19px;font-weight:700;color:var(--ink)}
   .veiculo-busca .btn-buscar{min-height:58px}
+  .veiculo-tipos{display:flex;gap:8px;flex-wrap:wrap}
+  .veiculo-tipos button{border:1px solid var(--line);background:#fff;border-radius:999px;
+    padding:9px 16px;font-weight:800;cursor:pointer;color:#073a75}
+  .veiculo-tipos button.ativo{background:#075fb8;color:#fff;border-color:#075fb8}
   .veiculo-selects{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
   .veiculo-selects select{width:100%;min-width:0;min-height:54px;padding:12px;border-radius:13px;
     border:1px solid var(--line);background:#fff;font-size:16px;font-weight:700;color:var(--ink)}
@@ -534,8 +538,14 @@
   <section id="painel-aplicacoes" hidden>
     <div class="card">
       <h2 class="veiculo-titulo">🚗 Por Veículo</h2>
-      <p class="veiculo-sub">Digite o veículo, motor e ano — ex.: <b>Gol 1.0 2015</b> — ou escolha nos seletores. Mostramos óleo, ar, combustível, cabine e câmbio automático com as marcas principais.</p>
+      <p class="veiculo-sub">Carro, pesado ou moto: digite o veículo, motor e ano — ex.: <b>Gol 1.0 2015</b> — ou escolha nos seletores. Catálogos Wega (principal) e Tecfil (conferência), com câmbio automático e as marcas principais.</p>
       <div class="veiculo-busca" style="margin-top:14px">
+        <div class="veiculo-tipos" role="group" aria-label="Tipo de veículo">
+          <button type="button" class="ativo" data-veiculo-tipo="" onclick="filtrarTipoVeiculo(this)">Todos</button>
+          <button type="button" data-veiculo-tipo="leve" onclick="filtrarTipoVeiculo(this)">🚗 Carro</button>
+          <button type="button" data-veiculo-tipo="pesada" onclick="filtrarTipoVeiculo(this)">🚚 Pesado</button>
+          <button type="button" data-veiculo-tipo="moto" onclick="filtrarTipoVeiculo(this)">🏍 Moto</button>
+        </div>
         <div class="linha-busca">
           <input type="search" id="veiculo-q" placeholder="Ex.: Gol 1.0 2015" autocomplete="off"
             enterkeyhint="search" aria-label="Veículo, motor e ano"
@@ -1723,12 +1733,16 @@ async function pedir(ev){ev.preventDefault();const f=new FormData(ev.target);
     body:JSON.stringify({codigo:$("q").value.trim().toUpperCase(),marca:f.get("marca"),
       vendedor:f.get("vendedor"),observacao:f.get("observacao")})});
   toast("Pedido registrado ✓");ev.target.reset();}
-// ---- Por Veículo: dados do Catálogo de Aplicação Tecfil Linha Leve,
+// ---- Por Veículo: Wega leve/pesada/moto principal + Tecfil conferência,
 // em aplicacoes.json.gz (arquivo do site; agente não apaga nem altera).
 let APLICACOES=null, veiculosOpcoes=[];
 // Contexto da lista de versões (busca ou seletores) para o botão
 // "Voltar às versões" reabrir a mesma lista sem recarregar a página.
-let veiculoContexto=null, veiculoSelecionado=-1, veiculoTela=null;
+let veiculoContexto=null, veiculoSelecionado=-1, veiculoTela=null, veiculoTipo="";
+function veiculosDoTipo(){return (APLICACOES?.veiculos||[]).filter(v=>!veiculoTipo||v.tipo===veiculoTipo);}
+async function filtrarTipoVeiculo(btn){veiculoTipo=btn.dataset.veiculoTipo;
+  document.querySelectorAll("[data-veiculo-tipo]").forEach(b=>b.classList.toggle("ativo",b===btn));
+  await carregarAplicacoes(); preencherMontadorasVeiculo(); $("veiculo-resultado").innerHTML="";}
 const cacheSimilaresVeiculo=new Map();
 async function carregarAplicacoes(){
   if(APLICACOES) return APLICACOES;
@@ -1742,15 +1756,19 @@ async function carregarAplicacoes(){
     const resp=await fetchOriginal("aplicacoes.json");
     APLICACOES=await resp.json();
   }
-  const montadoras=[...new Set(APLICACOES.veiculos.map(v=>v.montadora).filter(Boolean))]
+  preencherMontadorasVeiculo();
+  return APLICACOES;
+}
+function preencherMontadorasVeiculo(){
+  const montadoras=[...new Set(veiculosDoTipo().map(v=>v.montadora).filter(Boolean))]
     .sort((a,b)=>a.localeCompare(b,"pt-BR"));
   $("veiculo-montadora").innerHTML='<option value="">Montadora…</option>'+
     montadoras.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join("");
-  return APLICACOES;
+  $("veiculo-modelo").innerHTML='<option value="">Modelo…</option>';
 }
 function preencherModelosVeiculo(){
   const montadora=$("veiculo-montadora").value;
-  const modelos=[...new Set((APLICACOES?.veiculos||[])
+  const modelos=[...new Set(veiculosDoTipo()
     .filter(v=>v.montadora===montadora).map(v=>v.modelo))]
     .sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true}));
   $("veiculo-modelo").innerHTML='<option value="">Modelo…</option>'+
@@ -1771,7 +1789,9 @@ function renderOpcoesVeiculo(lista,titulo,contexto){
       ${i===veiculoSelecionado?'aria-current="true"':""}
       onclick="mostrarVeiculo(${i})"><div><b>${esc(v.montadora)} ${esc(v.modelo)} ${esc(v.motor)}</b>
       <small>${esc([v.ano_de&&v.ano_ate?v.ano_de+" – "+v.ano_ate:"",
-        v.descricao,v.combustivel].filter(Boolean).join(" · "))}${
+        v.descricao,v.combustivel,
+        {leve:"Carro",pesada:"Pesado",moto:"Moto"}[v.tipo]||"",
+        v.fonte_marca||""].filter(Boolean).join(" · "))}${
         i===veiculoSelecionado?' · <span class="aberta">versão que você abriu</span>':""}</small></div>
       <span>›</span></button>`).join("");
 }
@@ -1780,7 +1800,7 @@ async function listarVersoesVeiculo(){
   const montadora=$("veiculo-montadora").value, modelo=$("veiculo-modelo").value;
   if(!montadora||!modelo) return;
   veiculoSelecionado=-1;
-  const lista=APLICACOES.veiculos.filter(v=>v.montadora===montadora&&v.modelo===modelo);
+  const lista=veiculosDoTipo().filter(v=>v.montadora===montadora&&v.modelo===modelo);
   renderOpcoesVeiculo(lista,`Versões do ${modelo} — qual é o seu? Motor e ano mudam o filtro:`,
     {montadora,modelo});
 }
@@ -1819,10 +1839,10 @@ async function buscarVeiculo(){
   catch(e){ $("veiculo-resultado").innerHTML=
     '<div class="vazio">Não consegui carregar as aplicações agora.</div>'; return; }
   const FM=window.FiltroSmartMarcas;
-  const achados=FM.buscarVeiculos(APLICACOES.veiculos,consulta,30);
+  const achados=FM.buscarVeiculos(veiculosDoTipo(),consulta,30);
   if(!achados.length){
-    $("veiculo-resultado").innerHTML=`<div class="vazio">🤔<br><b>Veículo não encontrado na linha leve</b><br>
-      Confira modelo, motor e ano — ou busque pelo código do filtro. Linha pesada ainda não entrou.</div>`;
+    $("veiculo-resultado").innerHTML=`<div class="vazio">🤔<br><b>Veículo não encontrado</b><br>
+      Confira modelo, motor e ano — ou busque pelo código do filtro.</div>`;
     return;
   }
   // Uma resposta só (mesmos filtros): mostra direto. Respostas
@@ -1863,10 +1883,18 @@ async function mostrarVeiculo(indice,opcoes){
     try{history.pushState({fsVeiculo:"detalhe"},"",location.href);}catch(e){}
   }
   const categorias=[
-    ["oleo","🛢 Filtro de óleo","oleo2","Universal/alternativa"],
-    ["ar","🌬 Filtro de ar do motor","ar2","Alternativa"],
-    ["comb","⛽ Filtro de combustível","comb2","Alternativa"],
-    ["cabine","❄ Ar de cabine",null,""],
+    ["oleo","🛢 Filtro de óleo","oleo2","Opcional/alternativa"],
+    ["ar","🌬 Filtro de ar do motor","ar2","Ar secundário"],
+    ["kit_ar","🌬 Kit filtro de ar",null,""],
+    ["comb","⛽ Filtro de combustível","comb2","Opcional/alternativa"],
+    ["separador_sem","💧 Separador s/ copo",null,""],
+    ["separador_com","💧 Separador c/ copo",null,""],
+    ["separador_blindado","💧 Separador blindado",null,""],
+    ["cabine","❄ Ar de cabine","cabine_carvao","Com carvão"],
+    ["hidraulico","🎛 Filtro hidráulico",null,""],
+    ["arla","🧪 Sistema Arla",null,""],
+    ["arrefecimento","🌡 Arrefecimento",null,""],
+    ["desumidificador","💨 Desumidificador","desumidificador_coalescente","Coalescente"],
     ["direcao","🎛 Direção hidráulica",null,""],
     ["sedimentos","💧 Sedimentos",null,""],
   ];
@@ -1883,10 +1911,10 @@ async function mostrarVeiculo(indice,opcoes){
       ? " "+item.cor : "";
     return `<article class="categoria" data-categoria="${cat}">
       <div class="categoria-head"><h3>${titulo}</h3>
-      <div class="tecfil-codigo${classeCor}"><small>Tecfil</small>${esc(item.codigo)}</div></div>${cor}
+      <div class="tecfil-codigo${classeCor}"><small>${esc(item.marca||v.fonte_marca||"Tecfil")}</small>${esc(item.codigo)}</div></div>${cor}
       ${cat==="cabine"&&v.local?`<div class="alt">Local da cabine: ${esc(v.local)}</div>`:""}
       <div class="similares-mini" id="sim-${cat}"><span class="sem-similar">Buscando similares…</span></div>
-      ${altItem?`<div class="alt">${altRotulo} Tecfil: <b class="${altItem.cor==="fora"?"fora":""}">${esc(altItem.codigo)}</b>${altItem.cor==="fora"?" (fora de linha)":""}${
+      ${altItem?`<div class="alt">${altRotulo} ${esc(altItem.marca||v.fonte_marca||"Tecfil")}: <b class="${altItem.cor==="fora"?"fora":""}">${esc(altItem.codigo)}</b>${altItem.cor==="fora"?" (fora de linha)":""}${
         cat==="oleo"?" — não é o filtro principal":""}</div>`:""}
       <button type="button" class="btn-todos" onclick="ir('${esc(item.codigo)}')">
         Ver todos os similares</button>
@@ -1928,7 +1956,7 @@ async function mostrarVeiculo(indice,opcoes){
     <h3 class="veiculo-titulo">${esc(v.montadora)} ${esc(v.modelo)} ${esc(v.motor)}</h3>
     <p class="veiculo-sub">${esc([v.ano_de&&v.ano_ate?v.ano_de+" – "+v.ano_ate:"",
       v.descricao,v.combustivel].filter(Boolean).join(" · "))}
-      <br><small>Fonte: Catálogo de Aplicação Tecfil 2026, linha leve (pág. ${v.pagina})${cambio.length?
+      <br><small>Fonte: ${esc(v.fonte||"Catálogo de Aplicação Tecfil 2026, linha leve")} (pág. ${v.pagina})${cambio.length?
         ` · câmbio: Catálogo Wega 2023/2024 (pág. ${cambio[0].pagina})`:""}.</small></p>
     <div class="categorias">${cartoes||'<p class="veiculo-sub">Sem filtros cadastrados para esta versão.</p>'}</div>`;
   window.scrollTo({top:$("painel-aplicacoes").offsetTop,behavior:"smooth"});
@@ -1938,7 +1966,10 @@ async function mostrarVeiculo(indice,opcoes){
     const el=$("sim-"+cat); if(!el) continue;
     el.innerHTML=itens.length?itens.map(i=>{
         const corTecfil=String(i.marca).toUpperCase()==="TECFIL"&&
-          (item.cor==="fora"||item.cor==="desenvolvimento")?item.cor:"";
+          (item.cor==="fora"||item.cor==="desenvolvimento")?item.cor:
+          String(i.marca).toUpperCase()==="TECFIL"&&item.tecfil_cor&&
+          String(i.codigo).replace(/[^A-Z0-9]/gi,"")===String(item.tecfil_codigo||"").replace(/[^A-Z0-9]/gi,"")
+          ?item.tecfil_cor:"";
         return `<div class="similar-mini ${corTecfil}">
         ${logoMarca(i.marca)}<div class="similar-info"><small>${esc(i.marca)}${corTecfil==="fora"?" · fora de linha":corTecfil==="desenvolvimento"?" · em desenvolvimento":""}</small><b>${esc(i.codigo)}</b></div>
       </div>`;}).join("")

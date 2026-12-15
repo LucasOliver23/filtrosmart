@@ -618,7 +618,7 @@
     return achados.slice(0, limite || 8);
   }
 
-  // ---- Por Veículo (Catálogo de Aplicação Tecfil Linha Leve) ----
+  // ---- Por Veículo (Wega leve/pesada/moto principal + Tecfil conferência) ----
   // Busca texto livre "gol 1.0 2015": separa ano e motor, o resto é
   // modelo/montadora. Nunca chuta: se sobrar mais de uma linha com
   // filtros diferentes, a tela mostra as opções para escolher.
@@ -629,6 +629,9 @@
   function anoNumero(s, padrao) {
     var m = String(s || "").match(/(19|20)\d{2}/);
     if (m) return Number(m[0]);
+    // Ano curto dos catálogos Wega ("11", "15", "94").
+    var curto = String(s || "").trim().match(/^(\d{2})$/);
+    if (curto) { var n = Number(curto[1]); return n >= 40 ? 1900 + n : 2000 + n; }
     // Ano truncado pelo OCR ("200"): faixa é 2000-2009, não aberta.
     var t = String(s || "").trim().match(/^(19|20)\d$/);
     if (t) return Number(t[0]) * 10 + (padrao > 2000 ? 9 : 0);
@@ -654,7 +657,7 @@
       var motorTxt = textoVeiculo(v.motor).replace(/(\d)\s*\.\s*(\d)/g, "$1.$2")
         .replace(/(\d)(\d)cil/g, "$1.$2cil");
       var descricao = textoVeiculo(v.descricao);
-      var pontos = 0, ok = true;
+      var pontos = 0, ok = true, motorExato = false;
       q.tokens.forEach(function (t) {
         if (modelo.split(" ").indexOf(t) >= 0) pontos += 50;
         else if (modelo.indexOf(t) === 0 || modelo.indexOf(" " + t) >= 0) pontos += 40;
@@ -665,8 +668,11 @@
       });
       if (!ok) return;
       if (q.motor) {
-        if (motorTxt.indexOf(q.motor) >= 0) pontos += 40;
+        if (motorTxt.indexOf(q.motor) >= 0) { pontos += 40; motorExato = true; }
         else if (descricao.indexOf(q.motor) >= 0) pontos += 10;
+        // Fonte não informa a cilindrada (ex.: Gol Total flex Wega):
+        // entra como opção para escolher, nunca como resposta única.
+        else if (!/\d\.\d/.test(motorTxt + " " + descricao)) pontos += 5;
         else return;
       }
       if (q.ano) {
@@ -676,8 +682,14 @@
         pontos += 30;
         if (ate - de <= 6) pontos += 6; // faixa curta = mais específico
       }
-      achados.push({ veiculo: v, pontos: pontos });
+      achados.push({ veiculo: v, pontos: pontos, motorExato: motorExato });
     });
+    // Motor confirmado na fonte manda sobre motor não informado.
+    if (q.motor && achados.some(function (a) { return a.motorExato; }))
+      achados = achados.filter(function (a) { return a.motorExato; });
+    // Motor confirmado na fonte manda sobre motor não informado.
+    if (q.motor && achados.some(function (a) { return a.motorExato; }))
+      achados = achados.filter(function (a) { return a.motorExato; });
     achados.sort(function (a, b) {
       return b.pontos - a.pontos ||
         String(a.veiculo.montadora).localeCompare(String(b.veiculo.montadora), "pt-BR") ||
@@ -692,8 +704,8 @@
   // com câmbio diferente também é escolha, não chute.
   function assinaturaFiltros(v, cambio) {
     var f = v.filtros || {};
-    var base = ["oleo", "ar", "comb", "cabine", "direcao", "sedimentos"]
-      .map(function (c) { return f[c] ? f[c].codigo : ""; }).join("|");
+    var base = Object.keys(f).sort()
+      .map(function (c) { return c + ":" + f[c].codigo; }).join("|");
     if (cambio) base += "|cambio:" + cambio.map(function (e) {
       return e.codigo; }).sort().join(",");
     return base;
