@@ -182,6 +182,14 @@
   .categoria .tecfil-codigo small{font-size:12px;color:var(--mut);font-weight:800;text-transform:uppercase}
   .selo.fora{background:#fde8e5;color:#b42318;border-color:#f0b8b2}
   .selo.desenvolvimento{background:#e8f3ff;color:#075fb8;border-color:#bcd9ff}
+  /* Tecfil fora de linha: código em vermelho e aviso logo abaixo;
+     os similares das outras marcas aparecem normalmente. */
+  .categoria .tecfil-codigo.fora{color:#b42318}
+  .categoria .tecfil-codigo.desenvolvimento{color:#075fb8}
+  .categoria .aviso-cor{margin:2px 0 4px}
+  .categoria .alt b.fora{color:#b42318}
+  .similar-mini.fora b,.similar-mini.fora small{color:#b42318}
+  .similar-mini.desenvolvimento b,.similar-mini.desenvolvimento small{color:#075fb8}
   .similares-mini{display:grid;gap:7px;margin-top:10px}
   .similar-mini{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);
     border-radius:12px;padding:7px 10px;min-height:48px}
@@ -1772,16 +1780,21 @@ async function mostrarVeiculo(indice){
   ];
   const cartoes=categorias.filter(([cat])=>v.filtros[cat]).map(([cat,titulo,alt,altRotulo])=>{
     const item=v.filtros[cat], altItem=alt?v.filtros[alt]:null;
+    // Fora de linha (vermelho) / em desenvolvimento (azul): só o
+    // Tecfil ganha a cor e o aviso abaixo do código. Similares das
+    // outras marcas e "Ver todos" funcionam normalmente.
     const cor=item.cor==="fora"
-      ? '<span class="selo fora">⚠ fora de linha no catálogo</span>'
+      ? '<div class="aviso-cor"><span class="selo fora">⚠ fora de linha</span></div>'
       : item.cor==="desenvolvimento"
-        ? '<span class="selo desenvolvimento">em desenvolvimento no catálogo</span>' : "";
+        ? '<div class="aviso-cor"><span class="selo desenvolvimento">em desenvolvimento</span></div>' : "";
+    const classeCor=item.cor==="fora"||item.cor==="desenvolvimento"
+      ? " "+item.cor : "";
     return `<article class="categoria" data-categoria="${cat}">
       <h3>${titulo}</h3>
-      <div class="tecfil-codigo"><small>Tecfil</small><br>${esc(item.codigo)} ${cor}</div>
+      <div class="tecfil-codigo${classeCor}"><small>Tecfil</small><br>${esc(item.codigo)}</div>${cor}
       ${cat==="cabine"&&v.local?`<div class="alt">Local da cabine: ${esc(v.local)}</div>`:""}
       <div class="similares-mini" id="sim-${cat}"><span class="sem-similar">Buscando similares…</span></div>
-      ${altItem?`<div class="alt">${altRotulo} Tecfil: <b>${esc(altItem.codigo)}</b>${
+      ${altItem?`<div class="alt">${altRotulo} Tecfil: <b class="${altItem.cor==="fora"?"fora":""}">${esc(altItem.codigo)}</b>${altItem.cor==="fora"?" (fora de linha)":""}${
         cat==="oleo"?" — não é o filtro principal":""}</div>`:""}
       <button type="button" class="btn-todos" onclick="ir('${esc(item.codigo)}')">
         Ver todos os similares</button>
@@ -1798,9 +1811,12 @@ async function mostrarVeiculo(indice){
     const item=v.filtros[cat]; if(!item) continue;
     const itens=await similaresCategoria(item.codigo);
     const el=$("sim-"+cat); if(!el) continue;
-    el.innerHTML=itens.length?itens.map(i=>`<div class="similar-mini">
-        ${logoMarca(i.marca)}<div><small>${esc(i.marca)}</small><b>${esc(i.codigo)}</b></div>
-      </div>`).join("")
+    el.innerHTML=itens.length?itens.map(i=>{
+        const corTecfil=String(i.marca).toUpperCase()==="TECFIL"&&
+          (item.cor==="fora"||item.cor==="desenvolvimento")?item.cor:"";
+        return `<div class="similar-mini ${corTecfil}">
+        ${logoMarca(i.marca)}<div><small>${esc(i.marca)}${corTecfil==="fora"?" · fora de linha":corTecfil==="desenvolvimento"?" · em desenvolvimento":""}</small><b>${esc(i.codigo)}</b></div>
+      </div>`;}).join("")
       :'<span class="sem-similar">Similares principais não confirmados na base — use “Ver todos”.</span>';
   }
 }
