@@ -341,6 +341,13 @@
   function ehAlcoMd(canonica, codigo) {
     return canonica === "UFI" && /^MD\d{3,4}[A-Z]?$/.test(normCodigo(codigo));
   }
+  // G###/G#### rotulado Donaldson não é Donaldson: é DONSSON
+  // (coluna Donaldson da matriz Tecfil traz 21 códigos G curtos;
+  // caso Lucas 2026-12-15: PEL677 -> DONSSON G917, Donaldson certo
+  // P506104). G longo (G042503) da Hifi fica Donaldson/interno.
+  function ehDonssonG(canonica, codigo) {
+    return canonica === "Donaldson" && /^G\d{3,4}[A-Z]?$/.test(normCodigo(codigo));
+  }
 
   function organizarGrupos(grupos) {
     // Pré-passe: códigos por marca principal, para saber se já existe
@@ -368,8 +375,10 @@
         if (ehCodigoInterno(g.marca, c)) return;
         // MD-#### rotulado UFI aparece como ALCO (mostrar todos).
         var alco = ehAlcoMd(canonicaBase, c.codigo);
-        var canonica = alco ? null : canonicaBase;
-        var exibicao = alco ? "ALCO" : (canonica || String(g.marca || "").trim());
+        var donsson = ehDonssonG(canonicaBase, c.codigo);
+        var canonica = (alco || donsson) ? null : canonicaBase;
+        var exibicao = alco ? "ALCO" : donsson ? "DONSSON" :
+          (canonica || String(g.marca || "").trim());
         var chave = canonica ? "P:" + canonica : "O:" + normalizarMarca(exibicao);
         if (!porChave.has(chave)) {
           porChave.set(chave, { marca: exibicao, principal: !!canonica, codigos: [], vistos: new Set() });

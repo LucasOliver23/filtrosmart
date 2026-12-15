@@ -1901,7 +1901,6 @@ async function mostrarVeiculo(indice,opcoes){
     ["desumidificador","💨 Desumidificador","desumidificador_coalescente","Coalescente"],
     ["direcao","🎛 Direção hidráulica",null,""],
     ["sedimentos","💧 Sedimentos",null,""],
-    ["cambio_aut","⚙ Câmbio automático (Tecfil)",null,""],
     ["transmissao","⚙ Transmissão","transmissao_ext","Externo"],
     ["transmissao_int","⚙ Transmissão interno",null,""],
     ["hidraulico_ext","🎛 Hidráulico externo","hidraulico_int","Interno"],
@@ -1936,7 +1935,8 @@ async function mostrarVeiculo(indice,opcoes){
   // Wega, com Wega como principal e as opções (com/sem junta,
   // externo/interno) para conferir o tipo do câmbio antes de vender.
   const cambio=window.FiltroSmartMarcas.cambioDoVeiculo(APLICACOES.cambio,v);
-  if(cambio.length){
+  const cambioTecfil=v.filtros.cambio_aut||null;
+  if(cambio.length||cambioTecfil){
     const opcaoHtml=e=>{
       const junta=e.junta||"";
       const detalhe=[...(e.cambio||[]),e.aplicacao].filter(Boolean).join(" · ");
@@ -1947,15 +1947,22 @@ async function mostrarVeiculo(indice,opcoes){
         "<br>"+esc(outrasObs.join(" · ")):""}</div>`;
     };
     const visiveis=cambio.slice(0,4), extras=cambio.slice(4);
+    // Cartão ÚNICO de câmbio: Tecfil (site) + opções Wega com/sem
+    // junta juntos, nunca dois cartões (pedido Lucas 2026-12-15).
+    const opcoesTecfil=cambioTecfil?[cambioTecfil.codigo,
+      ...(cambioTecfil.alternativas||[])]:[];
+    const tecfilHtml=opcoesTecfil.map(cod=>`<button type="button" class="cambio-opcao" onclick="ir('${esc(cod)}')">
+        ${logoMarca("Tecfil")}<div class="similar-info"><small>Tecfil</small><b>${esc(cod)}</b></div>
+      </button>`).join("");
     const cartaoCambio=`<article class="categoria" data-categoria="cambio">
       <div class="categoria-head"><h3>⚙ Filtro de câmbio</h3>
-      <div class="tecfil-codigo"><small>Wega</small>${esc(cambio[0].rotulo||cambio[0].codigo)}</div></div>
-      <div class="cambio-opcoes">${visiveis.map(opcaoHtml).join("")}</div>
+      <div class="tecfil-codigo"><small>${cambioTecfil?"Tecfil":"Wega"}</small>${esc(cambioTecfil?cambioTecfil.codigo:(cambio[0].rotulo||cambio[0].codigo))}</div></div>
+      <div class="cambio-opcoes">${tecfilHtml}${visiveis.map(opcaoHtml).join("")}</div>
       ${extras.length?`<div id="cambio-extras" hidden><div class="cambio-opcoes">${extras.map(opcaoHtml).join("")}</div></div>
       <button type="button" class="btn-mais-cambio" onclick="const x=document.getElementById('cambio-extras');x.hidden=!x.hidden;this.textContent=x.hidden?'Mostrar mais ${extras.length} opções de câmbio':'Mostrar menos opções'">Mostrar mais ${extras.length} opções de câmbio</button>`:""}
       ${cambio.length>1?'<div class="alt">Confira o tipo do câmbio (e com/sem junta) antes de vender.</div>':""}
       <div class="similares-mini" id="sim-cambio"><span class="sem-similar">Buscando similares…</span></div>
-      <button type="button" class="btn-todos" onclick="ir('${esc(cambio[0].codigo)}')">
+      <button type="button" class="btn-todos" onclick="ir('${esc(cambioTecfil?cambioTecfil.codigo:cambio[0].codigo)}')">
         Ver todos os similares</button>
     </article>`;
     const posCabine=categorias.findIndex(([cat])=>cat==="cabine");
@@ -1969,7 +1976,7 @@ async function mostrarVeiculo(indice,opcoes){
     <p class="veiculo-sub">${esc([v.ano_de&&v.ano_ate?v.ano_de+" – "+v.ano_ate:"",
       v.descricao,v.combustivel].filter(Boolean).join(" · "))}
       <br><small>Fonte: ${esc(v.fonte||"Catálogo de Aplicação Tecfil 2026, linha leve")}${v.pagina?` (pág. ${v.pagina})`:""}${cambio.length?
-        ` · câmbio: Catálogo Wega 2023/2024 (pág. ${cambio[0].pagina})`:""}.</small></p>
+        ` · câmbio Wega: Catálogo Wega 2023/2024 (pág. ${cambio[0].pagina})`:""}.</small></p>
     <div class="categorias">${cartoes||'<p class="veiculo-sub">Sem filtros cadastrados para esta versão.</p>'}</div>`;
   window.scrollTo({top:$("painel-aplicacoes").offsetTop,behavior:"smooth"});
   for(const [cat] of categorias){
@@ -1987,9 +1994,10 @@ async function mostrarVeiculo(indice,opcoes){
       </div>`;}).join("")
       :'<span class="sem-similar">Similares principais não confirmados na base — use “Ver todos”.</span>';
   }
-  if(cambio.length){
-    const opcoes=new Set(cambio.map(e=>e.codigo));
-    const itens=(await similaresCategoria(cambio[0].codigo))
+  if(cambio.length||cambioTecfil){
+    const opcoes=new Set([...cambio.map(e=>e.codigo),
+      ...(cambioTecfil?[cambioTecfil.codigo,...(cambioTecfil.alternativas||[])]:[])]);
+    const itens=(await similaresCategoria(cambioTecfil?cambioTecfil.codigo:cambio[0].codigo))
       .filter(i=>!opcoes.has(String(i.codigo).replace(/-/g,"")));
     const el=$("sim-cambio");
     if(el) el.innerHTML=itens.length?itens.map(i=>`<div class="similar-mini">
