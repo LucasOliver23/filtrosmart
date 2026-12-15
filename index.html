@@ -165,6 +165,34 @@
   .barra-inferior svg{width:27px;height:27px}
   .toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);background:#0b3b2e;color:#fff;
     font-weight:800;padding:15px 24px;border-radius:999px;display:none;z-index:9;font-size:16px;max-width:calc(100vw - 32px);text-align:center}
+  .veiculo-busca{display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
+  .veiculo-busca .linha-busca{display:flex;gap:10px}
+  .veiculo-busca input[type=search]{flex:1;min-width:0;padding:16px;border-radius:14px;
+    border:2px solid #9ec9f5;font-size:19px;font-weight:700;color:var(--ink)}
+  .veiculo-busca .btn-buscar{min-height:58px}
+  .veiculo-selects{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+  .veiculo-selects select{width:100%;min-width:0;min-height:54px;padding:12px;border-radius:13px;
+    border:1px solid var(--line);background:#fff;font-size:16px;font-weight:700;color:var(--ink)}
+  .veiculo-titulo{font-size:clamp(21px,4vw,27px);font-weight:900;line-height:1.15}
+  .veiculo-sub{color:var(--mut);margin-top:4px;line-height:1.5}
+  .categorias{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+  .categoria{border:1px solid var(--line);border-radius:17px;padding:14px;background:#fbfdff}
+  .categoria h3{font-size:17px;color:#073a75;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .categoria .tecfil-codigo{font-size:23px;font-weight:900;margin:6px 0 2px}
+  .categoria .tecfil-codigo small{font-size:12px;color:var(--mut);font-weight:800;text-transform:uppercase}
+  .selo.fora{background:#fde8e5;color:#b42318;border-color:#f0b8b2}
+  .selo.desenvolvimento{background:#e8f3ff;color:#075fb8;border-color:#bcd9ff}
+  .similares-mini{display:grid;gap:7px;margin-top:10px}
+  .similar-mini{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);
+    border-radius:12px;padding:7px 10px;min-height:48px}
+  .similar-mini .logo-marca{min-height:34px;flex:0 0 92px;padding:3px 5px;font-size:12px}
+  .similar-mini .logo-marca.com-logo{height:38px}
+  .similar-mini b{font-size:17px;overflow-wrap:anywhere}
+  .similar-mini small{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;font-weight:800}
+  .categoria .alt{color:var(--mut);font-size:13px;margin-top:9px;line-height:1.45}
+  .categoria .btn-todos{width:100%;min-height:50px;margin-top:12px;border:0;border-radius:13px;
+    background:linear-gradient(145deg,var(--blue2),#0066d6);color:#fff;font-size:15px;font-weight:800}
+  .categoria .sem-similar{color:var(--mut);font-size:13px;margin-top:8px}
   @media(max-width:1024px){main{padding-left:16px;padding-right:16px}.linhas{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media(max-width:760px){
     .stats{display:none}.header-inner{padding:16px 14px 4px;gap:9px}
@@ -180,6 +208,11 @@
     .identidade{padding-left:11px}
     .confirmacao .acoes{grid-template-columns:1fr}
     .linhas{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .categorias{grid-template-columns:1fr}
+    .veiculo-selects{grid-template-columns:1fr}
+    .veiculo-busca .linha-busca{gap:8px}
+    .veiculo-busca input[type=search]{font-size:17px;padding:14px 12px}
+    .veiculo-busca .btn-buscar{padding:0 16px;font-size:16px;min-height:54px}
     .linha-similar{padding:9px 7px}
     .logo-marca{font-size:12px;min-height:42px}
     .logo-marca.com-logo{height:46px;padding:4px 5px}
@@ -398,7 +431,7 @@
   <button type="button" id="side-resultado" class="on" onclick="aba('resultado')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Início</button>
   <button type="button" id="side-favoritos" class="" onclick="aba('favoritos')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8 3.8c0 5.7-8 10.7-8 10.7z"/></svg>Favoritos</button>
   <button type="button" id="side-historico" class="" onclick="aba('historico')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5v5h5"/><path d="M4.5 10a8 8 0 1 1-.5 5"/><path d="M12 8v5l3 2"/></svg>Histórico</button>
-  <button type="button" id="side-aplicacoes" class="" onclick="aba('aplicacoes')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16l1.5-6A2 2 0 0 1 7.4 8.5h9.2A2 2 0 0 1 18.5 10L20 16v4h-2.5v-2h-11v2H4z"/><circle cx="7.5" cy="16.5" r="1.4"/><circle cx="16.5" cy="16.5" r="1.4"/></svg>Aplicações</button>
+  <button type="button" id="side-aplicacoes" class="" onclick="aba('aplicacoes')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16l1.5-6A2 2 0 0 1 7.4 8.5h9.2A2 2 0 0 1 18.5 10L20 16v4h-2.5v-2h-11v2H4z"/><circle cx="7.5" cy="16.5" r="1.4"/><circle cx="16.5" cy="16.5" r="1.4"/></svg>Por Veículo</button>
   <button type="button" id="side-planilhas" class="" onclick="aba('planilhas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>Acesso</button>
   <div class="lat-card"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
     <b>Histórico individual</b><small>Cada conta vê só as próprias buscas e favoritos.</small></div>
@@ -455,9 +488,25 @@
         onclick="apagarHistorico()">🗑 Apagar histórico</button></div>
     <div class="lista" id="lista-historico"></div></section>
   <section id="painel-aplicacoes" hidden>
-    <div class="card vazio">🚗<br><b>Aplicações por veículo</b><br>
-    A busca por veículo/aplicação ainda está em preparação. Por enquanto, digite o código do filtro que a gente mostra os similares na hora.
-    <div class="acoes"><button class="verde" onclick="aba('resultado')">Buscar por código</button></div></div>
+    <div class="card">
+      <h2 class="veiculo-titulo">🚗 Por Veículo</h2>
+      <p class="veiculo-sub">Digite o veículo, motor e ano — ex.: <b>Gol 1.0 2015</b> — ou escolha nos seletores. Mostramos óleo, ar, combustível e cabine com as marcas principais.</p>
+      <div class="veiculo-busca" style="margin-top:14px">
+        <div class="linha-busca">
+          <input type="search" id="veiculo-q" placeholder="Ex.: Gol 1.0 2015" autocomplete="off"
+            enterkeyhint="search" aria-label="Veículo, motor e ano"
+            onkeydown="if(event.key==='Enter')buscarVeiculo()">
+          <button type="button" class="btn-buscar" onclick="buscarVeiculo()">⌕ Buscar</button>
+        </div>
+        <div class="veiculo-selects">
+          <select id="veiculo-montadora" aria-label="Montadora" onchange="preencherModelosVeiculo()">
+            <option value="">Montadora…</option></select>
+          <select id="veiculo-modelo" aria-label="Modelo" onchange="listarVersoesVeiculo()">
+            <option value="">Modelo…</option></select>
+        </div>
+      </div>
+      <div id="veiculo-resultado" style="margin-top:14px"></div>
+    </div>
   </section>
 <section id="painel-planilhas" hidden>
     <div class="card" id="admin-login">
@@ -519,7 +568,7 @@
   <button id="nav-resultado" class="on" onclick="aba('resultado')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Início</button>
   <button id="nav-aplicacoes" onclick="aba('aplicacoes')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16l1.5-6A2 2 0 0 1 7.4 8.5h9.2A2 2 0 0 1 18.5 10L20 16v4h-2.5v-2h-11v2H4z"/><circle cx="7.5" cy="16.5" r="1.4"/><circle cx="16.5" cy="16.5" r="1.4"/></svg>Aplicações</button>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16l1.5-6A2 2 0 0 1 7.4 8.5h9.2A2 2 0 0 1 18.5 10L20 16v4h-2.5v-2h-11v2H4z"/><circle cx="7.5" cy="16.5" r="1.4"/><circle cx="16.5" cy="16.5" r="1.4"/></svg>Por Veículo</button>
   <button id="nav-historico" onclick="aba('historico')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5v5h5"/><path d="M4.5 10a8 8 0 1 1-.5 5"/><path d="M12 8v5l3 2"/></svg>Histórico</button>
   <button id="nav-favoritos" onclick="aba('favoritos')">
@@ -1253,6 +1302,7 @@ function aba(nome){
     const side=$("side-"+n); if(side)side.classList.toggle("on",n===nome);});
   if(nome==="favoritos")renderLista("favoritos");
   if(nome==="historico")renderLista("historico");
+  if(nome==="aplicacoes")carregarAplicacoes();
   if(nome==="planilhas")renderFontes();
   window.scrollTo({top:0,behavior:"smooth"});}
 function guardar(chave,item){migrarListasAntigas();
@@ -1622,6 +1672,138 @@ async function pedir(ev){ev.preventDefault();const f=new FormData(ev.target);
     body:JSON.stringify({codigo:$("q").value.trim().toUpperCase(),marca:f.get("marca"),
       vendedor:f.get("vendedor"),observacao:f.get("observacao")})});
   toast("Pedido registrado ✓");ev.target.reset();}
+// ---- Por Veículo: dados do Catálogo de Aplicação Tecfil Linha Leve,
+// em aplicacoes.json.gz (arquivo do site; agente não apaga nem altera).
+let APLICACOES=null, veiculosOpcoes=[];
+const cacheSimilaresVeiculo=new Map();
+async function carregarAplicacoes(){
+  if(APLICACOES) return APLICACOES;
+  try{
+    const resp=await fetchOriginal("aplicacoes.json.gz");
+    if(!resp.ok) throw new Error("sem aplicacoes.json.gz");
+    const texto=await new Response(
+      resp.body.pipeThrough(new DecompressionStream("gzip"))).text();
+    APLICACOES=JSON.parse(texto);
+  }catch(e){
+    const resp=await fetchOriginal("aplicacoes.json");
+    APLICACOES=await resp.json();
+  }
+  const montadoras=[...new Set(APLICACOES.veiculos.map(v=>v.montadora).filter(Boolean))]
+    .sort((a,b)=>a.localeCompare(b,"pt-BR"));
+  $("veiculo-montadora").innerHTML='<option value="">Montadora…</option>'+
+    montadoras.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join("");
+  return APLICACOES;
+}
+function preencherModelosVeiculo(){
+  const montadora=$("veiculo-montadora").value;
+  const modelos=[...new Set((APLICACOES?.veiculos||[])
+    .filter(v=>v.montadora===montadora).map(v=>v.modelo))]
+    .sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true}));
+  $("veiculo-modelo").innerHTML='<option value="">Modelo…</option>'+
+    modelos.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join("");
+}
+function rotuloVeiculo(v){
+  const anos=[v.ano_de,v.ano_ate].filter(Boolean).join(" – ");
+  return [v.montadora,v.modelo,v.motor,anos?`(${anos})`:"",
+          v.descricao,v.combustivel].filter(Boolean).join(" · ");
+}
+function renderOpcoesVeiculo(lista,titulo){
+  veiculosOpcoes=lista;
+  $("veiculo-resultado").innerHTML=`<p class="veiculo-sub"><b>${esc(titulo)}</b></p>`+
+    lista.map((v,i)=>`<button type="button" class="item opcao-colisao"
+      onclick="mostrarVeiculo(${i})"><div><b>${esc(v.montadora)} ${esc(v.modelo)} ${esc(v.motor)}</b>
+      <small>${esc([v.ano_de&&v.ano_ate?v.ano_de+" – "+v.ano_ate:"",
+        v.descricao,v.combustivel].filter(Boolean).join(" · "))}</small></div>
+      <span>›</span></button>`).join("");
+}
+async function listarVersoesVeiculo(){
+  await carregarAplicacoes();
+  const montadora=$("veiculo-montadora").value, modelo=$("veiculo-modelo").value;
+  if(!montadora||!modelo) return;
+  const lista=APLICACOES.veiculos.filter(v=>v.montadora===montadora&&v.modelo===modelo);
+  renderOpcoesVeiculo(lista,"Qual é o seu? Motor e ano mudam o filtro:");
+}
+async function buscarVeiculo(){
+  if(!temSessao()){atualizarBoasVindas();toast("Entre com sua conta para pesquisar");return;}
+  const consulta=$("veiculo-q").value.trim(); if(!consulta) return;
+  $("veiculo-resultado").innerHTML='<div class="vazio">Buscando veículo…</div>';
+  try{ await carregarAplicacoes(); }
+  catch(e){ $("veiculo-resultado").innerHTML=
+    '<div class="vazio">Não consegui carregar as aplicações agora.</div>'; return; }
+  const FM=window.FiltroSmartMarcas;
+  const achados=FM.buscarVeiculos(APLICACOES.veiculos,consulta,30);
+  if(!achados.length){
+    $("veiculo-resultado").innerHTML=`<div class="vazio">🤔<br><b>Veículo não encontrado na linha leve</b><br>
+      Confira modelo, motor e ano — ou busque pelo código do filtro. Linha pesada ainda não entrou.</div>`;
+    return;
+  }
+  // Uma resposta só (mesmos filtros): mostra direto. Respostas
+  // diferentes: pergunta, nunca chuta motor/versão.
+  const assinaturas=new Set(achados.map(v=>FM.assinaturaFiltros(v)));
+  if(assinaturas.size===1){ veiculosOpcoes=achados; mostrarVeiculo(0); return; }
+  renderOpcoesVeiculo(achados.slice(0,12),
+    "Achamos mais de uma opção — qual é o seu?");
+}
+async function similaresCategoria(codigo){
+  if(cacheSimilaresVeiculo.has(codigo)) return cacheSimilaresVeiculo.get(codigo);
+  let itens=[];
+  try{
+    const r=await (await fetch("/api/buscar?codigo="+encodeURIComponent(codigo))).json();
+    if(r.encontrado&&!r.ambiguo){
+      const brutos=[];
+      for(const d of r.declaracoes) for(const g of d.grupos) brutos.push(g);
+      const org=window.FiltroSmartMarcas.organizarGrupos(brutos);
+      itens=org.principais.slice(0,5)
+        .map(g=>({marca:g.marca,codigo:g.codigos[0].codigo}));
+    }
+  }catch(e){ /* sem similares: cartão mostra só o Tecfil */ }
+  cacheSimilaresVeiculo.set(codigo,itens);
+  return itens;
+}
+async function mostrarVeiculo(indice){
+  const v=veiculosOpcoes[indice]; if(!v) return;
+  const categorias=[
+    ["oleo","🛢 Filtro de óleo","oleo2","Universal/alternativa"],
+    ["ar","🌬 Filtro de ar do motor","ar2","Alternativa"],
+    ["comb","⛽ Filtro de combustível","comb2","Alternativa"],
+    ["cabine","❄ Ar de cabine",null,""],
+    ["direcao","🎛 Direção hidráulica",null,""],
+    ["sedimentos","💧 Sedimentos",null,""],
+  ];
+  const cartoes=categorias.filter(([cat])=>v.filtros[cat]).map(([cat,titulo,alt,altRotulo])=>{
+    const item=v.filtros[cat], altItem=alt?v.filtros[alt]:null;
+    const cor=item.cor==="fora"
+      ? '<span class="selo fora">⚠ fora de linha no catálogo</span>'
+      : item.cor==="desenvolvimento"
+        ? '<span class="selo desenvolvimento">em desenvolvimento no catálogo</span>' : "";
+    return `<article class="categoria" data-categoria="${cat}">
+      <h3>${titulo}</h3>
+      <div class="tecfil-codigo"><small>Tecfil</small><br>${esc(item.codigo)} ${cor}</div>
+      ${cat==="cabine"&&v.local?`<div class="alt">Local da cabine: ${esc(v.local)}</div>`:""}
+      <div class="similares-mini" id="sim-${cat}"><span class="sem-similar">Buscando similares…</span></div>
+      ${altItem?`<div class="alt">${altRotulo} Tecfil: <b>${esc(altItem.codigo)}</b>${
+        cat==="oleo"?" — não é o filtro principal":""}</div>`:""}
+      <button type="button" class="btn-todos" onclick="ir('${esc(item.codigo)}')">
+        Ver todos os similares</button>
+    </article>`;
+  }).join("");
+  $("veiculo-resultado").innerHTML=`
+    <h3 class="veiculo-titulo">${esc(v.montadora)} ${esc(v.modelo)} ${esc(v.motor)}</h3>
+    <p class="veiculo-sub">${esc([v.ano_de&&v.ano_ate?v.ano_de+" – "+v.ano_ate:"",
+      v.descricao,v.combustivel].filter(Boolean).join(" · "))}
+      <br><small>Fonte: Catálogo de Aplicação Tecfil 2026, linha leve (pág. ${v.pagina}).</small></p>
+    <div class="categorias">${cartoes||'<p class="veiculo-sub">Sem filtros cadastrados para esta versão.</p>'}</div>`;
+  window.scrollTo({top:$("painel-aplicacoes").offsetTop,behavior:"smooth"});
+  for(const [cat] of categorias){
+    const item=v.filtros[cat]; if(!item) continue;
+    const itens=await similaresCategoria(item.codigo);
+    const el=$("sim-"+cat); if(!el) continue;
+    el.innerHTML=itens.length?itens.map(i=>`<div class="similar-mini">
+        ${logoMarca(i.marca)}<div><small>${esc(i.marca)}</small><b>${esc(i.codigo)}</b></div>
+      </div>`).join("")
+      :'<span class="sem-similar">Similares principais não confirmados na base — use “Ver todos”.</span>';
+  }
+}
 function copiar(c){navigator.clipboard?.writeText(c);toast(c+" copiado ✓")}
 function textoSimilares(){if(!ultimo?.encontrado)return"";
   // Copiar/WhatsApp só com códigos visíveis: sem código interno de
