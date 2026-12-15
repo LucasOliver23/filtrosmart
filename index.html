@@ -1937,14 +1937,24 @@ async function mostrarVeiculo(indice,opcoes){
   const cambio=window.FiltroSmartMarcas.cambioDoVeiculo(APLICACOES.cambio,v);
   const cambioTecfil=v.filtros.cambio_aut||null;
   if(cambio.length||cambioTecfil){
+    // Tela limpa (Lucas 2026-12-15): sem ficha técnica repetida
+    // (tipo do câmbio, aplicação, cárter/marchas) abaixo de cada
+    // opção — esses dados continuam guardados no aplicacoes.json.
+    // Só fica selo curto do que diferencia o produto na venda:
+    // com/sem junta e observação que NÃO é igual em todas as
+    // opções (externo/interno, cano longo/curto, monta junto...).
+    const obsUteis=e=>(e.obs||[]).filter(o=>!/filtro (com|sem) junta/i.test(o));
+    const obsComuns=cambio.length>1
+      ? obsUteis(cambio[0]).filter(o=>cambio.every(e=>obsUteis(e).includes(o)))
+      : [];
     const opcaoHtml=e=>{
       const junta=e.junta||"";
-      const detalhe=[...(e.cambio||[]),e.aplicacao].filter(Boolean).join(" · ");
-      const outrasObs=(e.obs||[]).filter(o=>!/filtro (com|sem) junta/i.test(o));
+      const selos=obsUteis(e).filter(o=>!obsComuns.includes(o))
+        .map(o=>o.replace(/^filtro\s+/i,""));
+      const selo=[junta,...selos].filter(Boolean).join(" · ");
       return `<button type="button" class="cambio-opcao" onclick="ir('${esc(e.codigo)}')">
-        ${logoMarca("Wega")}<div class="similar-info"><small>Wega${junta?` · <span class="junta">${esc(junta)}</span>`:""}</small><b>${esc(e.rotulo||e.codigo)}</b></div>
-      </button><div class="alt">${esc(detalhe)}${outrasObs.length?
-        "<br>"+esc(outrasObs.join(" · ")):""}</div>`;
+        ${logoMarca("Wega")}<div class="similar-info"><small>Wega${selo?` · <span class="junta">${esc(selo)}</span>`:""}</small><b>${esc(e.rotulo||e.codigo)}</b></div>
+      </button>`;
     };
     const visiveis=cambio.slice(0,4), extras=cambio.slice(4);
     // Cartão ÚNICO de câmbio: Tecfil (site) + opções Wega com/sem
@@ -1960,7 +1970,6 @@ async function mostrarVeiculo(indice,opcoes){
       <div class="cambio-opcoes">${tecfilHtml}${visiveis.map(opcaoHtml).join("")}</div>
       ${extras.length?`<div id="cambio-extras" hidden><div class="cambio-opcoes">${extras.map(opcaoHtml).join("")}</div></div>
       <button type="button" class="btn-mais-cambio" onclick="const x=document.getElementById('cambio-extras');x.hidden=!x.hidden;this.textContent=x.hidden?'Mostrar mais ${extras.length} opções de câmbio':'Mostrar menos opções'">Mostrar mais ${extras.length} opções de câmbio</button>`:""}
-      ${cambio.length>1?'<div class="alt">Confira o tipo do câmbio (e com/sem junta) antes de vender.</div>':""}
       <div class="similares-mini" id="sim-cambio"><span class="sem-similar">Buscando similares…</span></div>
       <button type="button" class="btn-todos" onclick="ir('${esc(cambioTecfil?cambioTecfil.codigo:cambio[0].codigo)}')">
         Ver todos os similares</button>
