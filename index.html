@@ -237,6 +237,15 @@
   .cambio-opcao b{font-size:16px;overflow-wrap:anywhere}
   .cambio-opcao small{color:var(--mut);font-size:10px;text-transform:uppercase;font-weight:800}
   .cambio-opcao .junta{color:#067647}
+  .opcoes-categoria{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .opcao-categoria{border:1px solid var(--line);background:#fff;border-radius:999px;
+    padding:6px 10px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;color:inherit}
+  .opcao-categoria .selo-opcao{color:#067647;font-weight:800}
+  .opcao-categoria.ativa{border-color:#075fb8;background:#eef6ff;color:#075fb8}
+  .subcartao-cambio{border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:8px}
+  .subcartao-cambio .sub-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .subcartao-cambio .sub-head b{font-size:16px}
+  .subcartao-cambio .selo-opcao{color:#067647;font-size:12px;font-weight:800}
   .categoria .btn-mais-cambio{width:100%;min-height:34px;margin-top:6px;border:1px solid var(--line);
     border-radius:10px;background:#eef6ff;color:#075fb8;font-size:13px;font-weight:800}
   @media(max-width:1180px){.categorias{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -1880,6 +1889,34 @@ async function similaresCategoria(codigo){
   cacheSimilaresVeiculo.set(codigo,itens);
   return itens;
 }
+function seloOpcao(item,codigo,indice){
+  // Selo só com prova (transmissão/OEM no aplicacoes.json); sem
+  // prova, genérico — nunca afirmar transmissão sem fonte.
+  return (item.selos&&item.selos[codigo])||`opção ${indice+1} — confira`;
+}
+function renderSimilaresVeiculo(el,itens,item){
+  el.innerHTML=itens.length?itens.map(i=>{
+      const corTecfil=String(i.marca).toUpperCase()==="TECFIL"&&
+        (item.cor==="fora"||item.cor==="desenvolvimento")?item.cor:"";
+      return `<div class="similar-mini ${corTecfil}">
+      ${logoMarca(i.marca)}<div class="similar-info"><small>${esc(i.marca)}${corTecfil==="fora"?" · fora de linha":corTecfil==="desenvolvimento"?" · em desenvolvimento":""}</small><b>${esc(i.codigo)}</b></div>
+    </div>`;}).join("")
+    :'<span class="sem-similar">Similares principais ainda não confirmados — use “Ver todos”.</span>';
+}
+async function trocarOpcaoCategoria(cat,codigo,btn){
+  // Alternativas são opções DIFERENTES: clicar troca os similares
+  // para os daquela opção, sem misturar com a outra.
+  const cartao=btn.closest(".categoria"); if(!cartao) return;
+  cartao.querySelectorAll(".opcao-categoria").forEach(b=>
+    b.classList.toggle("ativa",b===btn));
+  const head=cartao.querySelector(".tecfil-codigo");
+  if(head) head.innerHTML=`<small>${esc(btn.dataset.marca||"Tecfil")}</small>${esc(codigo)}`;
+  const todos=cartao.querySelector(".btn-todos");
+  if(todos) todos.setAttribute("onclick",`ir('${codigo.replace(/'/g,"")}')`);
+  const el=cartao.querySelector(".similares-mini");
+  if(el){el.innerHTML='<span class="sem-similar">Buscando similares…</span>';
+    renderSimilaresVeiculo(el,await similaresCategoria(codigo),{});}
+}
 async function mostrarVeiculo(indice,opcoes){
   const v=veiculosOpcoes[indice]; if(!v) return;
   veiculoSelecionado=indice; veiculoTela="detalhe";
@@ -1924,7 +1961,9 @@ async function mostrarVeiculo(indice,opcoes){
       <div class="tecfil-codigo${classeCor}"><small>${esc(item.marca||v.fonte_marca||"Tecfil")}</small>${esc(item.codigo)}</div></div>${cor}
       ${cat==="cabine"&&v.local?`<div class="alt">Local da cabine: ${esc(v.local)}</div>`:""}
       <div class="similares-mini" id="sim-${cat}"><span class="sem-similar">Buscando similares…</span></div>
-      ${(item.alternativas||[]).length?`<div class="alt">Também serve ${esc(item.marca||"Tecfil")}: <b>${item.alternativas.map(esc).join(", ")}</b></div>`:""}
+      ${(item.alternativas||[]).length?`<div class="alt">Duas opções neste veículo — confira qual é a sua:</div>
+      <div class="opcoes-categoria">${[item.codigo,...item.alternativas].map((cod,idx)=>
+        `<button type="button" class="opcao-categoria${idx===0?" ativa":""}" data-marca="${esc(item.marca||"Tecfil")}" onclick="trocarOpcaoCategoria('${cat}','${esc(cod)}',this)">${esc(item.marca||"Tecfil")} ${esc(cod)} · <span class="selo-opcao">${esc(seloOpcao(item,cod,idx))}</span></button>`).join("")}</div>`:""}
       ${altItem?`<div class="alt">${altRotulo} ${esc(altItem.marca||v.fonte_marca||"Tecfil")}: <b class="${altItem.cor==="fora"?"fora":""}">${esc(altItem.codigo)}</b>${altItem.cor==="fora"?" (fora de linha)":""}${
         cat==="oleo"?" — não é o filtro principal":""}</div>`:""}
       <button type="button" class="btn-todos" onclick="ir('${esc(item.codigo)}')">
@@ -1957,6 +1996,28 @@ async function mostrarVeiculo(indice,opcoes){
       </button>`;
     };
     const visiveis=cambio.slice(0,4), extras=cambio.slice(4);
+    const normCod=c=>String(c).replace(/[^A-Z0-9]/gi,"").toUpperCase();
+    // Alternativas de câmbio = transmissões diferentes (Corolla Cross
+    // FCA1537 K110/K112 x FCA1589 K120): subcartão por opção, cada um
+    // com selo, Wega daquela opção e similares só dela.
+    const subcartoes=(cambioTecfil&&(cambioTecfil.alternativas||[]).length)
+      ? [cambioTecfil.codigo,...cambioTecfil.alternativas].map((cod,idx)=>{
+          const wegas=(cambioTecfil.wega_opcoes&&cambioTecfil.wega_opcoes[cod])||[];
+          const wegaHtml=wegas.map(w=>{
+            const e=cambio.find(x=>normCod(x.codigo)===normCod(w));
+            return e?opcaoHtml(e):`<button type="button" class="cambio-opcao" onclick="ir('${esc(w)}')">
+        ${logoMarca("Wega")}<div class="similar-info"><small>Wega</small><b>${esc(w)}</b></div>
+      </button>`;}).join("");
+          return `<div class="subcartao-cambio" data-opcao-cambio="${esc(cod)}">
+      <div class="sub-head"><b>Tecfil ${esc(cod)}</b><span class="selo-opcao">${esc(seloOpcao(cambioTecfil,cod,idx))}</span></div>
+      ${wegaHtml?`<div class="cambio-opcoes">${wegaHtml}</div>`:""}
+      <div class="similares-mini" id="sim-cambio-${normCod(cod)}"><span class="sem-similar">Buscando similares…</span></div>
+      <button type="button" class="btn-todos" onclick="ir('${esc(cod)}')">Ver todos os similares</button>
+    </div>`;}).join("")
+      : "";
+    const wegasAtribuidas=new Set(Object.values(cambioTecfil?.wega_opcoes||{}).flat().map(normCod));
+    const cambioRestante=subcartoes
+      ? cambio.filter(e=>!wegasAtribuidas.has(normCod(e.codigo))) : cambio;
     // Cartão ÚNICO de câmbio: Tecfil (site) + opções Wega com/sem
     // junta juntos, nunca dois cartões (pedido Lucas 2026-12-15).
     const opcoesTecfil=cambioTecfil?[cambioTecfil.codigo,
@@ -1967,12 +2028,15 @@ async function mostrarVeiculo(indice,opcoes){
     const cartaoCambio=`<article class="categoria" data-categoria="cambio">
       <div class="categoria-head"><h3>⚙ Filtro de câmbio</h3>
       <div class="tecfil-codigo"><small>${cambioTecfil?"Tecfil":"Wega"}</small>${esc(cambioTecfil?cambioTecfil.codigo:(cambio[0].rotulo||cambio[0].codigo))}</div></div>
-      <div class="cambio-opcoes">${tecfilHtml}${visiveis.map(opcaoHtml).join("")}</div>
+      ${subcartoes?`<div class="alt">Duas opções de câmbio neste veículo — confira a transmissão:</div>${subcartoes}
+      ${cambioRestante.length?`<div class="alt">Outras opções Wega deste veículo — confira o câmbio:</div>
+      <div class="cambio-opcoes">${cambioRestante.slice(0,4).map(opcaoHtml).join("")}</div>`:""}`
+      :`<div class="cambio-opcoes">${tecfilHtml}${visiveis.map(opcaoHtml).join("")}</div>
       ${extras.length?`<div id="cambio-extras" hidden><div class="cambio-opcoes">${extras.map(opcaoHtml).join("")}</div></div>
       <button type="button" class="btn-mais-cambio" onclick="const x=document.getElementById('cambio-extras');x.hidden=!x.hidden;this.textContent=x.hidden?'Mostrar mais ${extras.length} opções de câmbio':'Mostrar menos opções'">Mostrar mais ${extras.length} opções de câmbio</button>`:""}
       <div class="similares-mini" id="sim-cambio"><span class="sem-similar">Buscando similares…</span></div>
       <button type="button" class="btn-todos" onclick="ir('${esc(cambioTecfil?cambioTecfil.codigo:cambio[0].codigo)}')">
-        Ver todos os similares</button>
+        Ver todos os similares</button>`}
     </article>`;
     const posCabine=categorias.findIndex(([cat])=>cat==="cabine");
     const antes=categorias.slice(0,posCabine+1).filter(([cat])=>v.filtros[cat]).length;
@@ -1990,27 +2054,29 @@ async function mostrarVeiculo(indice,opcoes){
     const item=v.filtros[cat]; if(!item) continue;
     const itens=await similaresCategoria(item.codigo);
     const el=$("sim-"+cat); if(!el) continue;
-    el.innerHTML=itens.length?itens.map(i=>{
-        const corTecfil=String(i.marca).toUpperCase()==="TECFIL"&&
-          (item.cor==="fora"||item.cor==="desenvolvimento")?item.cor:
-          String(i.marca).toUpperCase()==="TECFIL"&&item.tecfil_cor&&
-          String(i.codigo).replace(/[^A-Z0-9]/gi,"")===String(item.tecfil_codigo||"").replace(/[^A-Z0-9]/gi,"")
-          ?item.tecfil_cor:"";
-        return `<div class="similar-mini ${corTecfil}">
-        ${logoMarca(i.marca)}<div class="similar-info"><small>${esc(i.marca)}${corTecfil==="fora"?" · fora de linha":corTecfil==="desenvolvimento"?" · em desenvolvimento":""}</small><b>${esc(i.codigo)}</b></div>
-      </div>`;}).join("")
-      :'<span class="sem-similar">Similares principais ainda não confirmados — use “Ver todos”.</span>';
+    renderSimilaresVeiculo(el,itens,item);
   }
   if(cambio.length||cambioTecfil){
-    const opcoes=new Set([...cambio.map(e=>e.codigo),
-      ...(cambioTecfil?[cambioTecfil.codigo,...(cambioTecfil.alternativas||[])]:[])]);
-    const itens=(await similaresCategoria(cambioTecfil?cambioTecfil.codigo:cambio[0].codigo))
-      .filter(i=>!opcoes.has(String(i.codigo).replace(/-/g,"")));
-    const el=$("sim-cambio");
-    if(el) el.innerHTML=itens.length?itens.map(i=>`<div class="similar-mini">
-        ${logoMarca(i.marca)}<div class="similar-info"><small>${esc(i.marca)}</small><b>${esc(i.codigo)}</b></div>
-      </div>`).join("")
-      :'<span class="sem-similar">Similares principais ainda não confirmados — use “Ver todos”.</span>';
+    const normCod=c=>String(c).replace(/[^A-Z0-9]/gi,"").toUpperCase();
+    if(cambioTecfil&&(cambioTecfil.alternativas||[]).length){
+      // Similares separados por opção: WFC960/MFC156 são do FCA1537
+      // (K110/K112); WFC517/MFC191 do FCA1589 (K120). Nunca misturar.
+      for(const cod of [cambioTecfil.codigo,...cambioTecfil.alternativas]){
+        const excluir=new Set([cambioTecfil.codigo,...cambioTecfil.alternativas,
+          ...((cambioTecfil.wega_opcoes&&cambioTecfil.wega_opcoes[cod])||[])].map(normCod));
+        const itens=(await similaresCategoria(cod))
+          .filter(i=>!excluir.has(normCod(i.codigo)));
+        const el=$("sim-cambio-"+normCod(cod));
+        if(el) renderSimilaresVeiculo(el,itens,{});
+      }
+    }else{
+      const opcoes=new Set([...cambio.map(e=>e.codigo),
+        ...(cambioTecfil?[cambioTecfil.codigo]:[])]);
+      const itens=(await similaresCategoria(cambioTecfil?cambioTecfil.codigo:cambio[0].codigo))
+        .filter(i=>!opcoes.has(String(i.codigo).replace(/-/g,"")));
+      const el=$("sim-cambio");
+      if(el) renderSimilaresVeiculo(el,itens,{});
+    }
   }
 }
 function copiar(c){navigator.clipboard?.writeText(c);toast(c+" copiado ✓")}
