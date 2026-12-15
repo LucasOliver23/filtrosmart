@@ -688,10 +688,91 @@
   }
   // Assinatura dos filtros principais: linhas com a mesma assinatura
   // são a mesma resposta; assinaturas diferentes = escolha do usuário.
-  function assinaturaFiltros(v) {
+  // O câmbio (quando informado) entra na assinatura: mesma linha Tecfil
+  // com câmbio diferente também é escolha, não chute.
+  function assinaturaFiltros(v, cambio) {
     var f = v.filtros || {};
-    return ["oleo", "ar", "comb", "cabine", "direcao", "sedimentos"]
+    var base = ["oleo", "ar", "comb", "cabine", "direcao", "sedimentos"]
       .map(function (c) { return f[c] ? f[c].codigo : ""; }).join("|");
+    if (cambio) base += "|cambio:" + cambio.map(function (e) {
+      return e.codigo; }).sort().join(",");
+    return base;
+  }
+
+  // ---- Câmbio automático (Catálogo Wega 2023/2024) ----
+  // O catálogo Tecfil não tem coluna de câmbio; quem traz é a Wega,
+  // por código, com aplicação em texto. Casamento conservador com a
+  // linha do veículo: mesma montadora, modelo inteiro presente na
+  // aplicação, motor só casa se a fonte listar o motor do veículo e
+  // ano só casa se os intervalos se cruzam. Fonte sem ano/motor não
+  // vira promessa: a opção aparece com a aplicação como está no
+  // catálogo, para conferir o tipo do câmbio antes de vender.
+  var MONTADORA_ALIAS = {
+    "gm": "general motors", "general motors": "general motors",
+    "chevrolet": "general motors", "kia": "kia motors",
+    "kia motors": "kia motors", "vw": "volkswagen"
+  };
+  function montadoraVeiculo(m) {
+    var n = textoVeiculo(m);
+    return MONTADORA_ALIAS[n] || n;
+  }
+  function cambioDoVeiculo(cambio, v) {
+    if (!cambio || !v) return [];
+    var tokens = textoVeiculo(v.modelo).split(" ").filter(function (t) {
+      return t.length >= 2 || /^\d$/.test(t);
+    }).filter(function (t) {
+      // Acabamento tipo "320i"/"316i" não decide o filtro de câmbio.
+      return !/^\d+[a-z]+$/.test(t);
+    });
+    if (!tokens.some(function (t) { return /[a-z]/.test(t); })) return [];
+    var mMotor = String(v.motor || "").replace(",", ".")
+      .match(/(\d\.\d)(?!\d)/);
+    var motor = mMotor ? mMotor[1] : null;
+    var mDe = String(v.ano_de || "").match(/(19|20)\d{2}/);
+    var de = mDe ? Number(mDe[0]) : null;
+    var ate = v.ano_ate === ">" ? 2100 : null;
+    if (ate === null) {
+      var mAte = String(v.ano_ate || "").match(/(19|20)\d{2}/);
+      ate = mAte ? Number(mAte[0]) : de;
+    }
+    var achados = [];
+    cambio.forEach(function (e) {
+      if (montadoraVeiculo(e.montadora) !== montadoraVeiculo(v.montadora))
+        return;
+      var aplicTokens = textoVeiculo(e.aplicacao).split(" ");
+      if (!tokens.every(function (t) {
+        return aplicTokens.indexOf(t) >= 0; })) return;
+      // Fonte lista motores: o do veículo precisa estar entre eles.
+      if (e.motores && e.motores.length &&
+          (!motor || e.motores.indexOf(motor) < 0)) return;
+      // Fonte lista anos: precisa cruzar com os anos do veículo.
+      if (e.ano_de) {
+        if (de === null) return;
+        if ((e.ano_ate || 2100) < de || e.ano_de > (ate || de)) return;
+      }
+      var forca = (e.ano_de ? 2 : 0) + (e.motores && e.motores.length ? 1 : 0);
+      achados.push({ entrada: e, forca: forca });
+    });
+    // Opção com ano/motor da fonte manda; genérica só aparece se não
+    // houver nenhuma mais específica (ex.: Hilux 2016+ fica com o
+    // AC60F datado, não com o "5 marchas" sem ano).
+    var fortes = achados.filter(function (a) { return a.forca > 0; });
+    var lista = fortes.length ? fortes : achados;
+    // Uma opção por código (a melhor aplicação), com junta primeiro.
+    var porCodigo = {};
+    lista.forEach(function (a) {
+      var atual = porCodigo[a.entrada.codigo];
+      if (!atual || a.forca > atual.forca) porCodigo[a.entrada.codigo] = a;
+    });
+    return Object.keys(porCodigo).map(function (c) {
+      return porCodigo[c];
+    }).sort(function (a, b) {
+      var junta = function (x) {
+        return /^com junta/i.test(x.entrada.junta || "") ? 0 : 1;
+      };
+      return b.forca - a.forca || junta(a) - junta(b) ||
+        a.entrada.codigo.localeCompare(b.entrada.codigo);
+    }).map(function (a) { return a.entrada; });
   }
 
   var api = {
@@ -721,7 +802,8 @@
     textoVeiculo: textoVeiculo,
     interpretarBuscaVeiculo: interpretarBuscaVeiculo,
     buscarVeiculos: buscarVeiculos,
-    assinaturaFiltros: assinaturaFiltros
+    assinaturaFiltros: assinaturaFiltros,
+    cambioDoVeiculo: cambioDoVeiculo
   };
   global.FiltroSmartMarcas = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
