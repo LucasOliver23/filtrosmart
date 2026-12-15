@@ -614,12 +614,31 @@
       <div class="fila-pag"><button onclick="filaPagina=Math.max(0,filaPagina-1);renderFila()">‹ Anterior</button>
         <span id="fila-pagina-info"></span>
         <button onclick="filaPagina++;renderFila()">Próxima ›</button></div>
-      <h3 style="font-size:19px;margin:24px 0 6px">🔗 Vincular códigos (marca/código novo)</h3>
-      <p style="color:#5b6b7d;margin-bottom:12px">Lançou um similar novo? Escreva um código por linha no formato MARCA CODIGO
-      (ex.: TECFIL PSL999) — todos entram no mesmo grupo e a pesquisa passa a trazer junto.</p>
+      <h3 style="font-size:19px;margin:24px 0 6px">🔗 Adicionar similar a um grupo que já existe</h3>
+      <p style="color:#5b6b7d;margin-bottom:12px">Um grupo por vez. <b>1)</b> Busque um código que já está no grupo certo.
+      <b>2)</b> Confira o grupo. <b>3)</b> Informe a marca e o código novo — ele entra nesse grupo, com todos os códigos que já estão lá.</p>
       <div class="admin-busca">
-        <textarea id="vinculo-codigos" rows="4" placeholder="TECFIL PSL999&#10;FLEETGUARD LF9999" style="padding:15px;border-radius:13px;border:1px solid var(--line);font-size:16px"></textarea>
-        <button onclick="vincularCodigos()">Vincular ao grupo</button>
+        <input id="vinculo-busca" placeholder="1) Código que já existe no grupo (ex.: SN30086)">
+        <button onclick="buscarGrupoVinculo()">Buscar grupo</button>
+        <div id="vinculo-grupos"></div>
+        <select id="vinculo-marca" onchange="previewLogoVinculo()" style="padding:15px;border-radius:13px;border:1px solid var(--line);font-size:16px;background:#fff">
+          <option value="">2) Marca do código novo…</option>
+          <option>Tecfil</option><option>Wega</option><option>Mahle</option><option>Mann</option>
+          <option>Donaldson</option><option>Fleetguard</option><option>Unifilter</option><option>Automotiv</option>
+          <option>Hengst</option><option>UFI</option><option>Motorfix</option><option>Original Filter</option>
+          <option>Turbo Filtros</option><option>Hifi Filter</option><option>Filtros Brasil</option>
+          <option value="__outra">Outra marca…</option>
+        </select>
+        <input id="vinculo-marca-outra" placeholder="Nome da outra marca" style="display:none" oninput="previewLogoVinculo()">
+        <div id="vinculo-logo-preview"></div>
+        <input id="vinculo-codigo-novo" placeholder="3) Código novo (ex.: CE7737)">
+        <button onclick="adicionarVinculo()">Adicionar ao grupo</button>
+        <details>
+          <summary style="cursor:pointer;color:#5b6b7d">Adicionar vários códigos de uma vez (mesmo grupo)</summary>
+          <p style="color:#5b6b7d;margin:10px 0">Um código por linha, MARCA CODIGO. A primeira linha tem que ser um código que já existe no grupo (a ponte); as outras são os novos. Marca composta pode escrever inteira: HIFI FILTER SN30086.</p>
+          <textarea id="vinculo-codigos" rows="4" placeholder="HIFI FILTER SN30086&#10;MOTORFIX CE7737" style="padding:15px;border-radius:13px;border:1px solid var(--line);font-size:16px;width:100%"></textarea>
+          <button onclick="vincularCodigos()" style="margin-top:11px;width:100%">Vincular lote ao grupo</button>
+        </details>
       </div>
       <h3 style="font-size:19px;margin:24px 0 6px">⚠ Avisos “o código não bate” e pedidos</h3>
       <p style="color:#5b6b7d;margin-bottom:12px">O que os vendedores flagaram para você revisar na planilha.</p>
@@ -1309,22 +1328,103 @@ async function buscarGrupoFila(id){
       :"<small>Esse código não está em grupo da Base Mestra.</small>";
   }catch(e){box.innerHTML="<small>Não consegui buscar agora.</small>";}
 }
-async function vincularCodigos(){
-  const cfg=window.FILTROSMART_SUPABASE||{}, sessao=sessaoAdmin();
-  if(!cfg.url||!sessao){toast("Acesso restrito");return}
-  const linhas=$("vinculo-codigos").value.split("\n").map(l=>l.trim()).filter(Boolean)
-    .map(l=>{const p=l.split(/\s+/);return{marca:p[0].toUpperCase(),codigo:p.slice(1).join(" ")}});
-  if(linhas.length<2||linhas.some(x=>!x.codigo)){toast("Escreva pelo menos 2 códigos: MARCA CODIGO");return}
-  const h={apikey:cfg.anonKey,Authorization:"Bearer "+sessao.token,"Content-Type":"application/json"};
-  const id=Date.now()%1000000000, norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,"");
+// Vinculo manual do dono (2026-12-15, caso Lucas CE7737/SN30086): o
+// campo antigo criava grupo solto e o parser quebrava marca composta
+// ("HIFI FILTER SN30086" -> codigo "FILTER SN30086"). Agora: busca o
+// grupo que ja existe, ancora automatica num membro real dele, marca
+// escolhida (logo automatica) + codigo novo. Lote com parser
+// longest-match e validacao de ancora antes de salvar.
+let vinculoGrupo=null;
+function vinculoHeaders(){const cfg=window.FILTROSMART_SUPABASE||{},sessao=sessaoAdmin();
+  return {cfg,sessao,h:{apikey:cfg.anonKey,Authorization:"Bearer "+(sessao?sessao.token:cfg.anonKey),"Content-Type":"application/json"}};}
+async function buscarGrupoVinculo(){
+  const termo=$("vinculo-busca").value.trim(); if(!termo){toast("Digite um código que já existe no grupo");return;}
+  const {cfg,h}=vinculoHeaders(), box=$("vinculo-grupos"); vinculoGrupo=null;
+  box.innerHTML="<small>Buscando grupo…</small>";
+  try{
+    const mem=await (await fetch(cfg.url+"/rest/v1/membros?select=declaracao_id,marca,codigo&codigo_norm=eq."+normJs(termo)+"&limit=50",{headers:h})).json();
+    const ids=[...new Set((mem||[]).map(m=>m.declaracao_id))];
+    if(!ids.length){box.innerHTML="<small>Não achei esse código. Confira a digitação — a ponte precisa ser um código que já existe.</small>";return;}
+    const decl=await (await fetch(cfg.url+"/rest/v1/declaracoes?select=id,marca_base,codigo_base,fonte&id=in.("+ids.join(",")+")",{headers:h})).json();
+    const uteis=(decl||[]).filter(d=>d.fonte!=="vinculo-manual"&&d.fonte!=="stats");
+    if(!uteis.length){box.innerHTML="<small>Esse código só está em vínculo manual. Busque outro código do grupo.</small>";return;}
+    const grupos=[];
+    for(const d of uteis.slice(0,6)){
+      const membros=await (await fetch(cfg.url+"/rest/v1/membros?select=marca,codigo&declaracao_id=eq."+d.id+"&limit=200",{headers:h})).json();
+      const ancora=(mem||[]).find(m=>m.declaracao_id===d.id)||{marca:d.marca_base,codigo:d.codigo_base};
+      grupos.push({id:d.id,ancora,membros:membros||[]});
+    }
+    window._vinculoGrupos=grupos;
+    box.innerHTML=grupos.map((g,i)=>{
+      const principais=g.membros.filter(m=>window.FiltroSmartMarcas.marcaPrincipal(m.marca)).slice(0,8);
+      const lista=(principais.length?principais:g.membros.slice(0,8)).map(m=>esc(m.marca)+" "+esc(m.codigo)).join(" · ");
+      return `<label class="fila-candidato" style="display:block;cursor:pointer">
+        <input type="radio" name="vinculo-grupo" value="${i}" ${grupos.length===1?"checked":""} onchange="escolherGrupoVinculo(${i})">
+        <b>Grupo ${esc(g.ancora.marca)} ${esc(g.ancora.codigo)}</b>
+        <small>${g.membros.length} códigos já no grupo: ${lista}</small></label>`;}).join("")
+      +(grupos.length>1?"<small>Esse código existe em mais de um grupo — escolha o certo.</small>":"");
+    if(grupos.length===1)escolherGrupoVinculo(0);
+  }catch(e){box.innerHTML="<small>Não consegui buscar agora.</small>";}
+}
+function escolherGrupoVinculo(i){vinculoGrupo=(window._vinculoGrupos||[])[i]||null;
+  if(vinculoGrupo)toast("Grupo escolhido: "+vinculoGrupo.ancora.marca+" "+vinculoGrupo.ancora.codigo);}
+function marcaVinculoEscolhida(){
+  const sel=$("vinculo-marca").value;
+  $("vinculo-marca-outra").style.display=sel==="__outra"?"block":"none";
+  return sel==="__outra"?$("vinculo-marca-outra").value.trim():sel;}
+function previewLogoVinculo(){const marca=marcaVinculoEscolhida();
+  $("vinculo-logo-preview").innerHTML=marca?logoMarca(marca):"";}
+async function salvarVinculoManual(linhas){
+  const {cfg,h}=vinculoHeaders();
+  const id=Date.now()%1000000000;
   let r=await fetch(cfg.url+"/rest/v1/declaracoes",{method:"POST",headers:h,body:JSON.stringify(
-    {id,marca_base:linhas[0].marca,codigo_base:linhas[0].codigo,codigo_norm:norm(linhas[0].codigo),
+    {id,marca_base:linhas[0].marca,codigo_base:linhas[0].codigo,codigo_norm:normJs(linhas[0].codigo),
      tipo:"",descricao:"Vinculo manual do dono",fonte:"vinculo-manual",linha:0})});
-  if(!r.ok){toast("Não consegui vincular (sessão expirada?)");return}
+  if(!r.ok)return false;
   r=await fetch(cfg.url+"/rest/v1/membros",{method:"POST",headers:h,body:JSON.stringify(
-    linhas.map(x=>({declaracao_id:id,marca:x.marca,codigo:x.codigo,codigo_norm:norm(x.codigo),papel:"similar"})))});
-  toast(r.ok?"Vínculo salvo ✓ pesquisa já traz junto":"Erro ao salvar membros");
-  if(r.ok)$("vinculo-codigos").value="";
+    linhas.map(x=>({declaracao_id:id,marca:x.marca,codigo:x.codigo,codigo_norm:normJs(x.codigo),papel:"similar"})))});
+  return r.ok;}
+async function adicionarVinculo(){
+  const {sessao}=vinculoHeaders(); if(!sessao){toast("Acesso restrito");return;}
+  if(!vinculoGrupo){toast("Primeiro busque e escolha o grupo que já existe");return;}
+  const marca=marcaVinculoEscolhida(), codigo=$("vinculo-codigo-novo").value.trim();
+  if(!marca||!codigo){toast("Informe a marca e o código novo");return;}
+  const novo=window.FiltroSmartMarcas.parseMarcaCodigo(marca+" "+codigo);
+  if(!novo){toast("Marca/código não reconhecidos");return;}
+  const FM=window.FiltroSmartMarcas;
+  if(vinculoGrupo.membros.some(m=>FM.marcaChave(m.marca)===FM.marcaChave(novo.marca)&&normJs(m.codigo)===normJs(novo.codigo))){
+    toast("Esse código já está nesse grupo ✓");return;}
+  const {cfg,h}=vinculoHeaders();
+  const ja=await (await fetch(cfg.url+"/rest/v1/membros?select=declaracao_id,marca,codigo&codigo_norm=eq."+normJs(novo.codigo)+"&limit=20",{headers:h})).json().catch(()=>[]);
+  const outro=(ja||[]).find(m=>FM.marcaChave(m.marca)===FM.marcaChave(novo.marca));
+  if(outro&&!confirm(novo.marca+" "+novo.codigo+" já existe em outro grupo. Vincular mesmo assim a este grupo?"))return;
+  const ok=await salvarVinculoManual([vinculoGrupo.ancora,novo]);
+  toast(ok?"Adicionado ao grupo ✓ pesquisa já traz junto":"Não consegui salvar (sessão expirada?)");
+  if(ok){vinculoGrupo.membros.push(novo);$("vinculo-codigo-novo").value="";buscarGrupoVinculo();}
+}
+async function vincularCodigos(){
+  const {cfg,sessao,h}=vinculoHeaders(); if(!cfg.url||!sessao){toast("Acesso restrito");return;}
+  const FM=window.FiltroSmartMarcas;
+  const linhas=$("vinculo-codigos").value.split("\n").map(l=>l.trim()).filter(Boolean)
+    .map(l=>FM.parseMarcaCodigo(l));
+  if(linhas.length<2||linhas.some(x=>!x)){toast("Escreva pelo menos 2 linhas: MARCA CODIGO");return;}
+  const vistos=new Set();
+  for(const x of linhas){const k=FM.marcaChave(x.marca)+"|"+normJs(x.codigo);
+    if(vistos.has(k)){toast("Código repetido no lote: "+x.marca+" "+x.codigo);return;} vistos.add(k);}
+  // Ancora: pelo menos 1 linha precisa ja existir fora de vinculo manual.
+  let ancoraOk=false;
+  for(const x of linhas){
+    const mem=await (await fetch(cfg.url+"/rest/v1/membros?select=declaracao_id,marca&codigo_norm=eq."+normJs(x.codigo)+"&limit=20",{headers:h})).json().catch(()=>[]);
+    const ids=[...new Set((mem||[]).filter(m=>FM.marcaChave(m.marca)===FM.marcaChave(x.marca)).map(m=>m.declaracao_id))];
+    if(ids.length){
+      const decl=await (await fetch(cfg.url+"/rest/v1/declaracoes?select=id,fonte&id=in.("+ids.join(",")+")",{headers:h})).json().catch(()=>[]);
+      if((decl||[]).some(d=>d.fonte!=="vinculo-manual")){ancoraOk=true;break;}
+    }
+  }
+  if(!ancoraOk){toast("Nenhum código do lote existe no grupo ainda — a 1ª linha precisa ser um código que já existe");return;}
+  const ok=await salvarVinculoManual(linhas);
+  toast(ok?"Lote vinculado ao grupo ✓":"Não consegui vincular (sessão expirada?)");
+  if(ok)$("vinculo-codigos").value="";
 }
 async function enviarPlanilha(){const arq=$("arquivo").files[0];if(!arq){toast("Escolha a planilha");return}
   toast("Importando "+arq.name+"…");const fd=new FormData();fd.append("arquivo",arq);

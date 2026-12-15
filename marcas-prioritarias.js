@@ -182,6 +182,43 @@
     return ALIASES[normalizarMarca(nome)] || null;
   }
 
+
+  // Parser "MARCA CODIGO" do vinculo manual do dono (2026-12-15, caso
+  // Lucas CE7737): marca composta nao pode quebrar na 1a palavra —
+  // "HIFI FILTER SN30086" virava marca HIFI codigo "FILTER SN30086" e
+  // o vinculo nao juntava no grupo existente. Longest-match sobre os
+  // aliases/variantes conhecidos; marca salva no estilo da base
+  // (HIFI, nao HIFI FILTER). Marca desconhecida: 1a palavra.
+  var MARCA_BASE = { "Hifi Filter": "HIFI" };
+  function parseMarcaCodigo(linha) {
+    var texto = String(linha || "").trim().replace(/\s+/g, " ");
+    if (!texto) return null;
+    var norm = normalizarMarca(texto);
+    var nomes = Object.keys(ALIASES).concat(Object.keys(VARIANTES))
+      .concat(MARCAS_PRINCIPAIS.map(normalizarMarca))
+      .concat(["PARKER RACOR", "MANN HUMMEL", "AUTOMOTIV DO BRASIL"]);
+    nomes = [...new Set(nomes)].sort((a, b) => b.length - a.length);
+    for (var i = 0; i < nomes.length; i++) {
+      var nome = nomes[i];
+      if (norm === nome) return null; // so marca, sem codigo
+      if (norm.startsWith(nome + " ")) {
+        var codigo = texto.slice(nome.split(" ").length).trim();
+        // codigo original preserva pontuacao: corta as palavras da marca
+        var palavras = texto.split(" ");
+        codigo = palavras.slice(nome.split(" ").length).join(" ").trim();
+        if (!codigo) return null;
+        var canonica = marcaPrincipal(nome);
+        return { marca: canonica ? (MARCA_BASE[canonica] || canonica.toUpperCase())
+                                 : nome,
+                 canonica: canonica, codigo: codigo };
+      }
+    }
+    var partes = texto.split(" ");
+    if (partes.length < 2) return null;
+    return { marca: partes[0].toUpperCase(), canonica: null,
+             codigo: partes.slice(1).join(" ") };
+  }
+
   function prioridade(nome) {
     var canonica = marcaPrincipal(nome);
     return canonica ? MARCAS_PRINCIPAIS.indexOf(canonica) : -1;
@@ -1055,6 +1092,7 @@
     CATALOGOS_OFICIAIS: CATALOGOS_OFICIAIS,
     normalizarMarca: normalizarMarca,
     marcaPrincipal: marcaPrincipal,
+    parseMarcaCodigo: parseMarcaCodigo,
     ehCodigoInterno: ehCodigoInterno,
     ehInternacional: ehInternacional,
     suspeitoInternoMarca: suspeitoInternoMarca,
