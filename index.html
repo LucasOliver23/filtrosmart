@@ -855,10 +855,16 @@ async function buscarNuvem(codigo,cfg,escolha){
   const ids=[...opcao.ids], vistos=new Set(ids);
   const declPorId=new Map(declDiretas.map(d=>[d.id,d]));
   let todos=membrosDiretos.filter(m=>vistos.has(m.declaracao_id));
-  // Expansão guardada (grupo pequeno): segue código para pendente/
-  // cruzamento/vínculo só se a marca dele lá é a mesma daqui, e nunca
-  // atravessa para outro grupo da Base Mestra.
-  if(todos.length<30&&ids.length<8){
+  // Expansão guardada: segue código para pendente/cruzamento só com
+  // prova (ponteExpansaoPermitida) e nunca atravessa para outro grupo
+  // da Base Mestra — EXCEÇÃO vínculo manual do dono (2026-12-15, caso
+  // CE7737/SN30086): ele é ordem explícita do dono ligando o código
+  // novo ao grupo ativo pela âncora marca+código exata; barrar a Base
+  // Mestra aqui deixava o CE7737 num cadastro solto sem os originais
+  // Volvo. Grupo ativo grande também puxa o vínculo manual (senão
+  // buscar a âncora não mostrava o código novo).
+  const diretoManual=declDiretas.some(d=>d.fonte==="vinculo-manual");
+  if(ids.length<8){
     const marcasPorCodigo=new Map();
     for(const m of todos){
       if(!marcasPorCodigo.has(m.codigo_norm)) marcasPorCodigo.set(m.codigo_norm,new Set());
@@ -877,22 +883,26 @@ async function buscarNuvem(codigo,cfg,escolha){
       const compartilhadosPorDecl=new Map();
       for(const m of ms){
         if(vistos.has(m.declaracao_id)||idsDiretos.includes(m.declaracao_id)) continue;
-        if(![...(marcasPorCodigo.get(m.codigo_norm)||[])]
-          .some(mf=>FM.ponteMarcaPermitida(mf,m.marca))) continue;
+        const marcasFonte=[...(marcasPorCodigo.get(m.codigo_norm)||[])];
+        if(!marcasFonte.some(mf=>FM.ponteMarcaPermitida(mf,m.marca))) continue;
+        const exata=!FM.ehMarcaGenerica(m.marca)&&marcasFonte.some(
+          mf=>!FM.ehMarcaGenerica(mf)&&FM.marcaChave(mf)===FM.marcaChave(m.marca));
         if(!compartilhadosPorDecl.has(m.declaracao_id))
           compartilhadosPorDecl.set(m.declaracao_id,[]);
         compartilhadosPorDecl.get(m.declaracao_id)
-          .push({marca:m.marca,codigo:m.codigo_norm});
+          .push({marca:m.marca,codigo:m.codigo_norm,exata});
       }
       const candidatos=[...compartilhadosPorDecl]
-        .filter(([,comp])=>FM.ponteExpansaoPermitida(comp))
+        .filter(([,comp])=>FM.ponteExpansaoPermitida(comp)||
+          (diretoManual&&comp.some(c=>c.exata)))
         .map(([id])=>id);
       if(!candidatos.length) continue;
       const declCand=await pegar(
         `/rest/v1/declaracoes?id=in.(${candidatos.join(",")})&select=*`);
       for(const d of declCand){
         if(ids.length>=8||novos>=2) break;
-        if(d.fonte==="base-mestra-hifi") continue;
+        if(d.fonte==="base-mestra-hifi"&&!diretoManual) continue;
+        if(todos.length>=30&&d.fonte!=="vinculo-manual"&&!diretoManual) continue;
         vistos.add(d.id); ids.push(d.id); declPorId.set(d.id,d); novos++;
       }
     }
@@ -1346,13 +1356,14 @@ async function buscarGrupoVinculo(){
     const ids=[...new Set((mem||[]).map(m=>m.declaracao_id))];
     if(!ids.length){box.innerHTML="<small>Não achei esse código. Confira a digitação — a ponte precisa ser um código que já existe.</small>";return;}
     const decl=await (await fetch(cfg.url+"/rest/v1/declaracoes?select=id,marca_base,codigo_base,fonte&id=in.("+ids.join(",")+")",{headers:h})).json();
-    const uteis=(decl||[]).filter(d=>d.fonte!=="vinculo-manual"&&d.fonte!=="stats");
+    const uteis=(decl||[]).filter(d=>d.fonte!=="vinculo-manual"&&d.fonte!=="stats")
+      .sort((a,b)=>(b.fonte==="base-mestra-hifi")-(a.fonte==="base-mestra-hifi"));
     if(!uteis.length){box.innerHTML="<small>Esse código só está em vínculo manual. Busque outro código do grupo.</small>";return;}
     const grupos=[];
     for(const d of uteis.slice(0,6)){
       const membros=await (await fetch(cfg.url+"/rest/v1/membros?select=marca,codigo&declaracao_id=eq."+d.id+"&limit=200",{headers:h})).json();
       const ancora=(mem||[]).find(m=>m.declaracao_id===d.id)||{marca:d.marca_base,codigo:d.codigo_base};
-      grupos.push({id:d.id,ancora,membros:membros||[]});
+      grupos.push({id:d.id,fonte:d.fonte,ancora,membros:membros||[]});
     }
     window._vinculoGrupos=grupos;
     box.innerHTML=grupos.map((g,i)=>{
@@ -1384,6 +1395,16 @@ async function salvarVinculoManual(linhas){
   r=await fetch(cfg.url+"/rest/v1/membros",{method:"POST",headers:h,body:JSON.stringify(
     linhas.map(x=>({declaracao_id:id,marca:x.marca,codigo:x.codigo,codigo_norm:normJs(x.codigo),papel:"similar"})))});
   return r.ok;}
+async function salvarMembrosGrupoAtivo(grupo,novos){
+  // Grava o codigo novo DIRETO na declaracao do grupo ativo escolhido
+  // (papel "manual": o agente preserva na regravacao da Base Mestra).
+  // Nada de cadastro novo solto: buscar o codigo novo ja cai no grupo
+  // com todos os originais. RLS: escrita so do e-mail do dono.
+  const {cfg,h}=vinculoHeaders();
+  const r=await fetch(cfg.url+"/rest/v1/membros",{method:"POST",headers:h,
+    body:JSON.stringify(novos.map(x=>({declaracao_id:grupo.id,marca:x.marca,
+      codigo:x.codigo,codigo_norm:normJs(x.codigo),papel:"manual"})))});
+  return r.ok;}
 async function adicionarVinculo(){
   const {sessao}=vinculoHeaders(); if(!sessao){toast("Acesso restrito");return;}
   if(!vinculoGrupo){toast("Primeiro busque e escolha o grupo que já existe");return;}
@@ -1398,7 +1419,9 @@ async function adicionarVinculo(){
   const ja=await (await fetch(cfg.url+"/rest/v1/membros?select=declaracao_id,marca,codigo&codigo_norm=eq."+normJs(novo.codigo)+"&limit=20",{headers:h})).json().catch(()=>[]);
   const outro=(ja||[]).find(m=>FM.marcaChave(m.marca)===FM.marcaChave(novo.marca));
   if(outro&&!confirm(novo.marca+" "+novo.codigo+" já existe em outro grupo. Vincular mesmo assim a este grupo?"))return;
-  const ok=await salvarVinculoManual([vinculoGrupo.ancora,novo]);
+  const ok=vinculoGrupo.fonte==="base-mestra-hifi"
+    ? await salvarMembrosGrupoAtivo(vinculoGrupo,[novo])
+    : await salvarVinculoManual([vinculoGrupo.ancora,novo]);
   toast(ok?"Adicionado ao grupo ✓ pesquisa já traz junto":"Não consegui salvar (sessão expirada?)");
   if(ok){vinculoGrupo.membros.push(novo);$("vinculo-codigo-novo").value="";buscarGrupoVinculo();}
 }
@@ -1422,7 +1445,19 @@ async function vincularCodigos(){
     }
   }
   if(!ancoraOk){toast("Nenhum código do lote existe no grupo ainda — a 1ª linha precisa ser um código que já existe");return;}
-  const ok=await salvarVinculoManual(linhas);
+  // Se a ancora esta num grupo ativo da Base Mestra, os novos entram
+  // DIRETO nele (papel manual), sem declaracao solta.
+  let alvo=null;
+  for(let i=0;i<linhas.length&&!alvo;i++){
+    const mem=await (await fetch(cfg.url+"/rest/v1/membros?select=declaracao_id,marca&codigo_norm=eq."+normJs(linhas[i].codigo)+"&limit=20",{headers:h})).json().catch(()=>[]);
+    const ids=[...new Set((mem||[]).filter(m=>FM.marcaChave(m.marca)===FM.marcaChave(linhas[i].marca)).map(m=>m.declaracao_id))];
+    if(!ids.length)continue;
+    const decl=await (await fetch(cfg.url+"/rest/v1/declaracoes?select=id,fonte&id=in.("+ids.join(",")+")&fonte=eq.base-mestra-hifi",{headers:h})).json().catch(()=>[]);
+    if(decl&&decl.length)alvo={id:decl[0].id,fonte:"base-mestra-hifi",ancora:linhas[i],indice:i};
+  }
+  const ok=alvo
+    ? await salvarMembrosGrupoAtivo(alvo,linhas.filter((_,i)=>i!==alvo.indice))
+    : await salvarVinculoManual(linhas);
   toast(ok?"Lote vinculado ao grupo ✓":"Não consegui vincular (sessão expirada?)");
   if(ok)$("vinculo-codigos").value="";
 }
