@@ -20,22 +20,79 @@
   // Chave já normalizada (maiúsculas, sem acento, sem pontuação).
   var ALIASES = {
     "TECFIL": "Tecfil",
-    "WEGA": "Wega",
-    "MAHLE": "Mahle",
+    "WEGA": "Wega", "WEGA FILTROS": "Wega",
+    "MAHLE": "Mahle", "MAHLE INDUSTRIE": "Mahle", "MAHLE FILTROIL": "Mahle",
     "MANN": "Mann", "MANN FILTER": "Mann", "MANNFILTER": "Mann",
     "MANN EUROPA": "Mann", "MANN ARGENTINA": "Mann",
-    "DONALDSON": "Donaldson",
-    "FLEETGUARD": "Fleetguard",
+    "MANN BRASIL": "Mann", "MANN CHINA": "Mann", "MANN INDIA": "Mann",
+    "MANN HUMMEL": "Mann",
+    "DONALDSON": "Donaldson", "DONALDSON BRASIL": "Donaldson",
+    "DONALDSON AUSTRALIA": "Donaldson", "DONALDSON BULK": "Donaldson",
+    "DONALDSON CHINA": "Donaldson", "DONALDSON GTS": "Donaldson",
+    "DONALDSON INDIA": "Donaldson", "DONALDSON INDONESIA": "Donaldson",
+    "FLEETGUARD": "Fleetguard", "FLEETGUARD BRAZIL": "Fleetguard",
+    "FLEETGUARD BRASIL": "Fleetguard", "FLEETGUARD INDIA": "Fleetguard",
+    "FLEETGUARD SHANGHAI": "Fleetguard",
     "UNIFILTER": "Unifilter",
     "AUTOMOTIV": "Automotiv", "AUTOMOTIV DO BRASIL": "Automotiv",
     "HENGST": "Hengst",
-    "UFI": "UFI", "UFI FILTERS": "UFI",
+    "UFI": "UFI", "UFI FILTERS": "UFI", "UFI CHINA": "UFI",
+    "UFI HYDRAULIQUE": "UFI",
     "MOTORFIX": "Motorfix",
     "ORIGINAL FILTER": "Original Filter",
-    "TURBO FILTROS": "Turbo Filtros", "TURBO": "Turbo Filtros",
+    "TURBO FILTROS": "Turbo Filtros", "FILTROS TURBO": "Turbo Filtros",
+    "TURBO": "Turbo Filtros",
     "HIFI": "Hifi Filter", "HIFI FILTER": "Hifi Filter",
     "FILTROS BRASIL": "Filtros Brasil"
   };
+
+  // Variantes de país da MESMA marca (mapa marcas_selecionadas.txt do
+  // Lucas, 2026-12-15): a variante é só critério interno de
+  // visível/oculto — na tela o código aparece SEMPRE com o nome normal
+  // da marca (DONALDSON BRASIL -> "Donaldson", FLEETGUARD BRAZIL ->
+  // "Fleetguard", MANN BRASIL -> "Mann"), nunca com sufixo de país.
+  // Código de variante VISÍVEL pode ir na frente (1 por variante
+  // visível; Fleetguard repete os legítimos); código de variante
+  // OCULTA fica atrás de "Mostrar todos", com o nome da marca mãe.
+  // Na base atual as variantes já vêm colapsadas na marca mãe, então
+  // quem separa na prática é o papel "internacional" do agente
+  // (código sem confirmação brasileira) + 1 código por marca na
+  // grade; este mapa vale para planilha/coleta futura que preserve o
+  // nome da variante. Busca direta pelo código oculto acha o grupo e
+  // ele vira o da frente. Nada é apagado.
+  var VARIANTES = {
+    "DONALDSON": ["Donaldson", 1], "DONALDSON BRASIL": ["Donaldson", 1],
+    "DONALDSON AUSTRALIA": ["Donaldson", 0],
+    "DONALDSON BULK": ["Donaldson", 0],
+    "DONALDSON CHINA": ["Donaldson", 0],
+    "DONALDSON GTS": ["Donaldson", 0],
+    "DONALDSON INDIA": ["Donaldson", 0],
+    "DONALDSON INDONESIA": ["Donaldson", 0],
+    "FLEETGUARD": ["Fleetguard", 1], "FLEETGUARD BRAZIL": ["Fleetguard", 1],
+    "FLEETGUARD BRASIL": ["Fleetguard", 1],
+    "FLEETGUARD INDIA": ["Fleetguard", 0],
+    "FLEETGUARD SHANGHAI": ["Fleetguard", 0],
+    "MAHLE": ["Mahle", 1], "MAHLE INDUSTRIE": ["Mahle", 0],
+    "MAHLE FILTROIL": ["Mahle", 0],
+    "MANN BRASIL": ["Mann", 1], "MANN": ["Mann", 1], "MANN ARGENTINA": ["Mann", 0],
+    "MANN CHINA": ["Mann", 0], "MANN FILTER": ["Mann", 0],
+    "MANNFILTER": ["Mann", 0], "MANN INDIA": ["Mann", 0],
+    "MANN EUROPA": ["Mann", 0], "MANN HUMMEL": ["Mann", 0],
+    "PARKER": ["Parker", 1], "PARKER ELEMENT": ["Parker", 0],
+    "PARKER FINITE": ["Parker", 0], "FINITE PARKER": ["Parker", 0],
+    "PARKER PROCESS": ["Parker", 0], "PARKER RACOR": ["Parker", 0],
+    "UFI": ["UFI", 1], "UFI FILTERS": ["UFI", 1],
+    "UFI CHINA": ["UFI", 0], "UFI HYDRAULIQUE": ["UFI", 0],
+    "TURBO FILTROS": ["Turbo Filtros", 1],
+    "FILTROS TURBO": ["Turbo Filtros", 1],
+    "TURBO": ["Turbo Filtros", 0],
+    "WEGA": ["Wega", 1], "WEGA FILTROS": ["Wega", 1]
+  };
+  // [marca mãe exibida, variante visível?] ou null se não é variante
+  // conhecida (marca comum segue o comportamento atual).
+  function variantePais(nome) {
+    return VARIANTES[normalizarMarca(nome)] || null;
+  }
 
   // Catálogos oficiais: verificados por busca web e conferidos com a lista
   // de sites oficiais que o Lucas mandou em 2026-12-11 (PDF de referências).
@@ -299,8 +356,17 @@
   // { principais:[...], resto:[...], totalCodigos, principaisCodigos }
   // - aliases da mesma marca principal são fundidos num grupo só;
   // - código repetido na mesma marca aparece uma vez;
-  // - principais na ordem de MARCAS_PRINCIPAIS; dentro da marca, o código
-  //   consultado primeiro e o resto em ordem alfabética estável;
+  // - principais na ordem de MARCAS_PRINCIPAIS; na grade principal vai
+  //   NO MÁXIMO 1 código por marca prioritária (pedido do Lucas em
+  //   2026-12-15, caso HF6173: Mahle/UFI repetidos) — EXCEÇÃO
+  //   Fleetguard, que pode repetir: códigos Fleetguard legítimos
+  //   aparecem todos na principal (Lucas, mesmo dia). O
+  //   escolhido é o primeiro de codigos[] (pontuacaoPrincipal: código
+  //   consultado > mais citado nas declarações > padrão comercial da
+  //   marca); os demais códigos da marca continuam em codigos[] e só
+  //   aparecem atrás de "Mostrar todos" (gruposVisiveis recolhido
+  //   recorta para 1). Nada é apagado e buscar pelo código oculto
+  //   encontra o grupo e ele vira o principal da marca;
   // - resto: OEM/original primeiro, depois alfabético. Tudo que não é
   //   principal continua em `resto` (Mostrar todos);
   // - código interno de planilha (ehCodigoInterno, ex.: Hifi HF050850)
@@ -349,6 +415,99 @@
     return canonica === "Donaldson" && /^G\d{3,4}[A-Z]?$/.test(normCodigo(codigo));
   }
 
+  // Escolha determinística do ÚNICO código principal de cada marca
+  // prioritária na grade (Lucas 2026-12-15, HF6173; Fleetguard é a
+  // exceção e repete). Ordem:
+  // 1) código consultado (buscou por ele, ele aparece);
+  // 2) mais citado nas declarações do resultado (HC98 citado por
+  //    Hifi+Hengst vence PI0130/E8045SP1010, citados uma vez);
+  // 3) padrão comercial da marca: código curto letra+dígitos vence
+  //    código longo/interno/variante (E8045SP1010, LF1601500) e, na
+  //    UFI, código com letras (ASE11NCC, confirmado no catálogo
+  //    Hifi) vence o numérico antigo (80.001.00) e a variante com E
+  //    (ESE11NCC) quando o par A/E existe.
+  // Empate final: ordem alfabética estável.
+  function pontuacaoPrincipal(canonica, c, codigosMarca) {
+    var cod = normCodigo(c.codigo);
+    var pontos = 0;
+    if (c.consultado) pontos += 10000;
+    // Variante de país oculta (mapa do Lucas) nunca vence variante
+    // visível da mesma marca; buscou por ela, ela aparece (consultado).
+    if (c.varianteOculta && !c.consultado) pontos -= 5000;
+    pontos += (c.citacoes || 1) * 30;
+    if (normalizarMarca(c.papel || "") === "BASE") pontos += 8;
+    if (/^[A-Z]{1,4}\d{2,6}[A-Z]{0,3}$/.test(cod)) pontos += 20;
+    else if (/^[A-Z]{2,4}\d/.test(cod)) pontos += 5;
+    if (cod.length <= 9) pontos += 10;
+    else if (cod.length === 11) pontos -= 15;
+    else if (cod.length >= 12) pontos -= 30 + (cod.length - 12) * 2;
+    if (/^\d+$/.test(cod)) {
+      // UFI numérico com pontos é comercial (27.535.00); nas outras
+      // marcas número puro costuma ser interno/original.
+      pontos += canonica === "UFI" ? 5 : -25;
+    }
+    if (canonica === "UFI" && /^[A-Z]/.test(cod)) pontos += 15;
+    if (canonica === "UFI" && codigosMarca) {
+      if (/^A/.test(cod) && codigosMarca.has("E" + cod.slice(1))) pontos += 12;
+      if (/^E/.test(cod) && codigosMarca.has("A" + cod.slice(1))) pontos -= 12;
+    }
+    if (/ECO$/.test(cod)) pontos -= 20;
+    if (codigosMarca) {
+      // Variante = outro código da marca + sufixo (LF16015 -> LF1601500).
+      codigosMarca.forEach(function (outro) {
+        if (outro !== cod && outro.length >= 5 &&
+            cod.indexOf(outro) === 0 && cod.length - outro.length >= 2)
+          pontos -= 15;
+      });
+    }
+    if (canonica === "Mahle") {
+      // Mahle comercial brasileiro (prefixos presentes nas planilhas
+      // BR: OC/OX/LX/KL/LA/KX/KC/LAK/LXS/HX/HC) fica; código Mahle
+      // internacional/alternativo (PI, AG, AF, FPA, LAO, CV, PER, PM,
+      // CAP, E... — só catálogo Hifi/Hengst cita) vai oculto atrás de
+      // "Mostrar todos". Papel "internacional" do agente já fica na
+      // seção própria; isto cobre a base embutida sem a marcação.
+      // Único código Mahle do grupo continua visível seja qual for.
+      if (/^(OC|OX|LX|LXS|KL|KX|KC|LA|LAK|HX|HC)\d/.test(cod)) pontos += 25;
+      else if (/^(PI|AG|AF|FPA|LAO|CV|PER|PM|CAP|EH|PC)\d/.test(cod) ||
+               /^E\d/.test(cod)) pontos -= 15;
+    }
+    if (canonica && MARCAS_INTERNO[canonica] &&
+        suspeitoInternoMarca(canonica, c.codigo, codigosMarca)) pontos -= 40;
+    return pontos;
+  }
+
+  // Códigos da marca que vão na FRENTE (grade recolhida), já ordenados
+  // por pontuacaoPrincipal: 1 por variante visível (DONALDSON e
+  // DONALDSON BRASIL podem vir os dois, exibidos só "Donaldson";
+  // MANN e MANN BRASIL, exibidos só "Mann"); Fleetguard repete
+  // todos os legítimos de variante visível; marca sem variante no
+  // mapa: 1 código. Se só há código de variante oculta, o primeiro
+  // aparece mesmo assim (a marca nunca some da frente). Código
+  // consultado sempre entra.
+  function codigosFrente(g) {
+    var codigos = (g && g.codigos) || [];
+    if (!codigos.length) return [];
+    var visiveis = codigos.filter(function (c) { return !c.varianteOculta; });
+    var base = visiveis.length ? visiveis : codigos.slice(0, 1);
+    var frente;
+    if (g.marca === "Fleetguard") {
+      frente = base.slice();
+    } else {
+      var baldes = new Set();
+      frente = base.filter(function (c) {
+        var balde = c.variante || g.marca;
+        if (baldes.has(balde)) return false;
+        baldes.add(balde);
+        return true;
+      });
+    }
+    codigos.forEach(function (c) {
+      if (c.consultado && frente.indexOf(c) < 0) frente.push(c);
+    });
+    return frente;
+  }
+
   function organizarGrupos(grupos) {
     // Pré-passe: códigos por marca principal, para saber se já existe
     // comercial da marca (só então o número interno some da tela).
@@ -367,6 +526,22 @@
         return /^[A-Z]/.test(c) && !suspeitoInternoMarca(canonica, c, codigos);
       }));
     });
+    // Citações: quantas declarações do resultado citam cada código da
+    // marca (uma vez por grupo de entrada). É a evidência que escolhe
+    // o principal quando há vários códigos da mesma marca.
+    var citacoes = new Map();
+    (grupos || []).forEach(function (g) {
+      var canonicaCit = marcaPrincipal(g.marca);
+      if (!canonicaCit) return;
+      var vistosCit = new Set();
+      (g.codigos || []).forEach(function (c) {
+        var k = normCodigo(c.codigo);
+        if (!k || vistosCit.has(k)) return;
+        vistosCit.add(k);
+        var chaveCit = canonicaCit + "|" + k;
+        citacoes.set(chaveCit, (citacoes.get(chaveCit) || 0) + 1);
+      });
+    });
     var porChave = new Map();
     var porChaveIntl = new Map();
     (grupos || []).forEach(function (g) {
@@ -377,8 +552,13 @@
         var alco = ehAlcoMd(canonicaBase, c.codigo);
         var donsson = ehDonssonG(canonicaBase, c.codigo);
         var canonica = (alco || donsson) ? null : canonicaBase;
+        // Variante de país: exibição é sempre a marca mãe, sem sufixo
+        // (DONALDSON BRASIL aparece "Donaldson", MANN BRASIL "Mann";
+        // Parker não é principal, mas FINITE-PARKER aparece "Parker"
+        // no Mostrar todos).
+        var variante = variantePais(g.marca);
         var exibicao = alco ? "ALCO" : donsson ? "DONSSON" :
-          (canonica || String(g.marca || "").trim());
+          (canonica || (variante ? variante[0] : String(g.marca || "").trim()));
         var chave = canonica ? "P:" + canonica : "O:" + normalizarMarca(exibicao);
         if (!porChave.has(chave)) {
           porChave.set(chave, { marca: exibicao, principal: !!canonica, codigos: [], vistos: new Set() });
@@ -395,7 +575,19 @@
         var destino = ehInternacional(c) ? grupoIntl : grupo;
         // Mesmo código visível e internacional (declarações diferentes):
         // o visível ganha, não duplica atrás do botão.
-        if (grupo.vistos.has(k)) return;
+        if (grupo.vistos.has(k)) {
+          grupo.codigos.forEach(function (x) {
+            if (normCodigo(x.codigo) !== k) return;
+            if (c.consultado) x.consultado = true;
+            // Mesmo código citado por variante visível e oculta: a
+            // visível ganha (código confirmado na variante da frente).
+            if (variante && variante[1] && x.varianteOculta) {
+              x.varianteOculta = false;
+              x.variante = normalizarMarca(g.marca);
+            }
+          });
+          return;
+        }
         if (destino === grupo && grupoIntl.vistos.has(k)) {
           grupoIntl.codigos = grupoIntl.codigos.filter(function (x) {
             return normCodigo(x.codigo) !== k;
@@ -404,12 +596,24 @@
         }
         if (destino.vistos.has(k)) return;
         destino.vistos.add(k);
-        destino.codigos.push(c);
+        var copia = Object.assign({}, c);
+        if (variante) {
+          copia.variante = normalizarMarca(g.marca);
+          copia.varianteOculta = !variante[1];
+        }
+        if (canonica) copia.citacoes = citacoes.get(canonica + "|" + k) || 1;
+        destino.codigos.push(copia);
       });
     });
     var todos = Array.from(porChave.values()).filter(function (g) { return g.codigos.length; });
     todos.forEach(function (g) {
+      var conjunto = new Set(g.codigos.map(function (c) { return normCodigo(c.codigo); }));
       g.codigos.sort(function (a, b) {
+        if (g.principal) {
+          var dif = pontuacaoPrincipal(g.marca, b, conjunto) -
+                    pontuacaoPrincipal(g.marca, a, conjunto);
+          if (dif) return dif;
+        }
         return (b.consultado ? 1 : 0) - (a.consultado ? 1 : 0) ||
                String(a.codigo).localeCompare(String(b.codigo), "pt-BR", { numeric: true });
       });
@@ -443,19 +647,34 @@
       resto: resto,
       internacionais: internacionais,
       internacionaisCodigos: contar(internacionais),
-      principaisCodigos: contar(principais),
+      // Grade principal: 1 código por variante visível da marca
+      // (Fleetguard repete os legítimos); variante oculta e demais
+      // códigos da marca ficam atrás de "Mostrar todos".
+      principaisCodigos: principais.reduce(function (n, g) {
+        return n + codigosFrente(g).length;
+      }, 0),
+      ocultosPrincipaisCodigos: contar(principais) - principais.reduce(function (n, g) {
+        return n + codigosFrente(g).length;
+      }, 0),
       totalCodigos: contar(todos),
       totalMarcas: todos.length
     };
   }
 
   // Grupos que devem ser RENDERIZADOS na tela.
-  // Recolhido (estado inicial de toda busca): somente marcas principais —
-  // os demais similares/OEM nem entram no DOM. Expandido: principais +
-  // resto. Grupo sem marca principal: mostra todos (com aviso na tela).
+  // Recolhido (estado inicial de toda busca): somente marcas
+  // principais, NO MÁXIMO 1 código por marca (o primeiro de
+  // codigos[], escolhido em organizarGrupos; Fleetguard repete com
+  // todos os legítimos) — variantes da mesma
+  // marca e demais similares/OEM nem entram no DOM. Expandido
+  // ("Mostrar todos"): principais completos + resto. Grupo sem marca
+  // principal: mostra todos (com aviso na tela).
   function gruposVisiveis(org, expandido) {
     if (!org || !org.principais || !org.principais.length) return (org && org.resto) || [];
-    return expandido ? org.principais.concat(org.resto) : org.principais.slice();
+    if (expandido) return org.principais.concat(org.resto);
+    return org.principais.map(function (g) {
+      return { marca: g.marca, principal: true, codigos: codigosFrente(g) };
+    });
   }
 
   // Itens do seletor único "Confirmar no catálogo oficial": marca + código
@@ -812,6 +1031,11 @@
     ehInternacional: ehInternacional,
     suspeitoInternoMarca: suspeitoInternoMarca,
     ehAlcoMd: ehAlcoMd,
+    ehDonssonG: ehDonssonG,
+    pontuacaoPrincipal: pontuacaoPrincipal,
+    VARIANTES: VARIANTES,
+    variantePais: variantePais,
+    codigosFrente: codigosFrente,
     prioridade: prioridade,
     organizarGrupos: organizarGrupos,
     gruposVisiveis: gruposVisiveis,

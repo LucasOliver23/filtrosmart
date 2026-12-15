@@ -1547,7 +1547,7 @@ function renderResultado(){
         ? org.totalMarcas+" marcas · "+org.totalCodigos+" códigos"
         : org.principaisCodigos+" principais de "+org.totalCodigos}</span></div>
     <div class="linhas">${linhasHtml(visiveis)}</div>
-    ${!semPrincipal&&org.resto.length
+    ${!semPrincipal&&org.totalCodigos>org.principaisCodigos
       ? `<button type="button" class="btn-largo" id="btn-todos" onclick="alternarTodos()">${
           expandido?"Mostrar só marcas principais":"▤ Mostrar todos os códigos ("+org.totalCodigos+")"}</button>`
       : ""}
