@@ -423,9 +423,11 @@
   //    Hifi+Hengst vence PI0130/E8045SP1010, citados uma vez);
   // 3) padrão comercial da marca: código curto letra+dígitos vence
   //    código longo/interno/variante (E8045SP1010, LF1601500) e, na
-  //    UFI, código com letras (ASE11NCC, confirmado no catálogo
-  //    Hifi) vence o numérico antigo (80.001.00) e a variante com E
-  //    (ESE11NCC) quando o par A/E existe.
+  //    UFI, o numérico pontuado da marca mãe (80.001.00) vence o
+  //    código com letras da variante oculta UFI HYDRAULIQUE/CHINA
+  //    (ASE11NCC/ESE11NCC, Lucas 2026-12-15: Hydraulique fica atrás
+  //    de "Mostrar todos"). Sem numérico no grupo, o de letras
+  //    aparece (a marca nunca some).
   // Empate final: ordem alfabética estável.
   function pontuacaoPrincipal(canonica, c, codigosMarca) {
     var cod = normCodigo(c.codigo);
@@ -446,10 +448,16 @@
       // marcas número puro costuma ser interno/original.
       pontos += canonica === "UFI" ? 5 : -25;
     }
-    if (canonica === "UFI" && /^[A-Z]/.test(cod)) pontos += 15;
     if (canonica === "UFI" && codigosMarca) {
-      if (/^A/.test(cod) && codigosMarca.has("E" + cod.slice(1))) pontos += 12;
-      if (/^E/.test(cod) && codigosMarca.has("A" + cod.slice(1))) pontos -= 12;
+      // UFI mãe = numérico pontuado comercial (80.001.00, 27.535.00);
+      // código com letras (ASE11NCC/ESE11NCC) é da variante oculta
+      // Hydraulique/China: havendo numérico no grupo, o de letras
+      // fica atrás de "Mostrar todos" mesmo se mais citado.
+      var temNumericoUfi = Array.from(codigosMarca).some(function (x) {
+        return /^\d+$/.test(x);
+      });
+      if (/^\d+$/.test(cod)) pontos += 80;
+      else if (/^[A-Z]/.test(cod) && temNumericoUfi) pontos -= 80;
     }
     if (/ECO$/.test(cod)) pontos -= 20;
     if (codigosMarca) {
