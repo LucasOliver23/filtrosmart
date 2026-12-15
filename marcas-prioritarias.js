@@ -225,6 +225,26 @@
     if (ehMarcaGenerica(marcaFonte) || ehMarcaGenerica(marcaDestino)) return true;
     return marcaChave(marcaFonte) === marcaChave(marcaDestino);
   }
+  // Ponte de EXPANSÃO da busca (2026-12-15, caso Lucas WFC-257): a
+  // busca puxava declaração pendente vizinha por UM código OEM
+  // compartilhado — Chery QR025CHA é código da TRANSMISSÃO, citado
+  // pelo WFC-257 (interno) e pelo WEOC-002 (externo, similar do
+  // Tecfil ECA1585): fundia dois filtros diferentes. Código OEM/
+  // montadora sozinho não prova equivalência (transmissão 09G/0AW/
+  // 6F35, kit, interno x externo compartilham OEM). Expansão só com
+  // prova: 2+ códigos distintos compartilhados OU ponte de marca
+  // principal (código comercial, ex.: FCA1543 -> WFC208 puxa
+  // MFC102). Sem prova, a declaração continua pesquisável direta,
+  // só não é arrastada para dentro do resultado.
+  function ponteExpansaoPermitida(compartilhados) {
+    var codigos = new Set(), principal = false;
+    (compartilhados || []).forEach(function (x) {
+      if (!x) return;
+      codigos.add(normCodigo(x.codigo));
+      if (marcaPrincipal(x.marca)) principal = true;
+    });
+    return codigos.size >= 2 || principal;
+  }
   // Tipo canônico para comparar identidade (mesmas regras do selo em
   // português da tela; descrição genérica manda, ex. F_OIL com
   // "HYDRAULIC FILTER" é HIDRÁULICO). Desconhecido: "" (não separa).
@@ -1054,6 +1074,7 @@
     marcaChave: marcaChave,
     ehMarcaGenerica: ehMarcaGenerica,
     ponteMarcaPermitida: ponteMarcaPermitida,
+    ponteExpansaoPermitida: ponteExpansaoPermitida,
     tipoChave: tipoChave,
     opcoesColisao: opcoesColisao,
     textoVeiculo: textoVeiculo,

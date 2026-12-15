@@ -713,10 +713,15 @@ function buscarLocal(codigo,escolha){
       if(cod.length<4||cod===alvo) continue;
       for(const i of (INDICE.get(cod)||[])){
         if(vistos.has(i)||diretosIdx.includes(i)||ids.length>=8||novos>=2) continue;
-        const hit=BASE.membros[i].find(m=>normJs(m[1])===cod);
-        const permitido=[...marcasPorCodigo.get(cod)]
-          .some(mf=>FM.ponteMarcaPermitida(mf,BASE.marcas[hit[0]]));
-        if(permitido&&incluir(i)) novos++;
+        // Ponte de expansão com prova (WFC-257 x WEOC-002 via OEM
+        // QR025CHA da transmissão): 2+ códigos compartilhados ou
+        // ponte de marca principal; OEM único não arrasta vizinho.
+        const compartilhados=BASE.membros[i]
+          .filter(m=>marcasPorCodigo.has(normJs(m[1]))&&normJs(m[1])!==alvo&&
+            [...marcasPorCodigo.get(normJs(m[1]))]
+              .some(mf=>FM.ponteMarcaPermitida(mf,BASE.marcas[m[0]])))
+          .map(m=>({marca:BASE.marcas[m[0]],codigo:m[1]}));
+        if(FM.ponteExpansaoPermitida(compartilhados)&&incluir(i)) novos++;
       }
     }
   }
@@ -847,11 +852,22 @@ async function buscarNuvem(codigo,cfg,escolha){
       const ms=await pegar(`/rest/v1/membros?codigo_norm=in.(${lote.join(",")})`+
         `&select=declaracao_id,marca,codigo_norm&limit=1000`);
       if(!Array.isArray(ms)) break;
-      const candidatos=[...new Set(ms.filter(m=>
-        !vistos.has(m.declaracao_id)&&!idsDiretos.includes(m.declaracao_id)&&
-        [...(marcasPorCodigo.get(m.codigo_norm)||[])]
-          .some(mf=>FM.ponteMarcaPermitida(mf,m.marca)))
-        .map(m=>m.declaracao_id))];
+      // Ponte de expansão com prova (WFC-257 x WEOC-002 via OEM
+      // QR025CHA da transmissão): 2+ códigos compartilhados ou ponte
+      // de marca principal; OEM único não arrasta declaração vizinha.
+      const compartilhadosPorDecl=new Map();
+      for(const m of ms){
+        if(vistos.has(m.declaracao_id)||idsDiretos.includes(m.declaracao_id)) continue;
+        if(![...(marcasPorCodigo.get(m.codigo_norm)||[])]
+          .some(mf=>FM.ponteMarcaPermitida(mf,m.marca))) continue;
+        if(!compartilhadosPorDecl.has(m.declaracao_id))
+          compartilhadosPorDecl.set(m.declaracao_id,[]);
+        compartilhadosPorDecl.get(m.declaracao_id)
+          .push({marca:m.marca,codigo:m.codigo_norm});
+      }
+      const candidatos=[...compartilhadosPorDecl]
+        .filter(([,comp])=>FM.ponteExpansaoPermitida(comp))
+        .map(([id])=>id);
       if(!candidatos.length) continue;
       const declCand=await pegar(
         `/rest/v1/declaracoes?id=in.(${candidatos.join(",")})&select=*`);
