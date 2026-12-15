@@ -325,6 +325,42 @@
   // mestra}. 1 opção = busca normal; 2+ = tela de escolha.
   function opcoesColisao(itens) {
     var validos = (itens || []).filter(function (x) { return x && x.id != null; });
+    // Vínculo manual do dono NÃO é outro filtro (2026-12-15, caso
+    // 2848227/KN40962): a declaração manual VOLVO 2848227 tinha a
+    // âncora HIFI KN40962 do grupo ativo SCANIA e a busca mostrava
+    // escolha falsa SCANIA x VOLVO. Se os membros do vínculo manual
+    // compartilham âncora marca+código exata com exatamente uma
+    // opção não-manual, ele anexa nela. Âncora ambígua (2+ opções)
+    // continua separada para o dono decidir — nunca mistura.
+    function chavesMembros(x) {
+      return (x.membros || []).map(function (m) {
+        var marca = Array.isArray(m) ? m[0] : m.marca;
+        var codigo = Array.isArray(m) ? m[1] : (m.codigo_norm || m.codigo);
+        return marcaChave(marca) + "|" + normCodigo(codigo);
+      });
+    }
+    var naoManuais = validos.filter(function (x) {
+      return x.fonte !== "vinculo-manual";
+    });
+    validos = validos.map(function (x) {
+      if (x.fonte !== "vinculo-manual" || !x.membros) return x;
+      var chaves = chavesMembros(x);
+      var alvos = naoManuais.filter(function (y) {
+        return chavesMembros(y).some(function (k) {
+          return chaves.indexOf(k) >= 0;
+        });
+      });
+      var opcoesAlvo = {};
+      alvos.forEach(function (y) {
+        opcoesAlvo[marcaChave(y.marcaAlvo) + "|" +
+          tipoChave(y.tipo, y.descricao)] = y;
+      });
+      var unicos = Object.keys(opcoesAlvo);
+      if (unicos.length !== 1) return x;
+      var alvo = opcoesAlvo[unicos[0]];
+      return Object.assign({}, x, { marcaAlvo: alvo.marcaAlvo,
+        tipo: alvo.tipo, descricao: alvo.descricao });
+    });
     var genericos = validos.filter(function (x) { return ehMarcaGenerica(x.marcaAlvo); });
     var reais = validos.filter(function (x) { return !ehMarcaGenerica(x.marcaAlvo); });
     var porMarca = new Map();
