@@ -325,6 +325,33 @@
   // mestra}. 1 opção = busca normal; 2+ = tela de escolha.
   function opcoesColisao(itens) {
     var validos = (itens || []).filter(function (x) { return x && x.id != null; });
+    // Pendente em conflito NÃO é outro filtro (2026-12-16, caso
+    // Lucas AL24): MAHLE AL24 é desumidificador (grupo mestra
+    // TB1390, DSF0204/DAF800); a conversão do site Wega citava
+    // AL24 no WO-640, filtro de ÓLEO, a linha ficou em conflito
+    // na fila do dono e a pendente pesquisável criava escolha
+    // falsa AR x LUBRIFICANTE. Pendente cujo tipo é incompatível
+    // com o grupo mestra da mesma marca sai da escolha (continua
+    // pesquisável pelo código-base dela, ex.: WO640, e na fila);
+    // colisão real entre grupos mestra (5000480) continua escolha.
+    var incompativeis = { "AR|LUBRIFICANTE": 1, "LUBRIFICANTE|AR": 1,
+      "AR|COMBUSTÍVEL": 1, "COMBUSTÍVEL|AR": 1,
+      "LUBRIFICANTE|COMBUSTÍVEL": 1, "COMBUSTÍVEL|LUBRIFICANTE": 1 };
+    function familiaTipo(x) {
+      return tipoChave(x.tipo, x.descricao).replace(/^KIT /, "");
+    }
+    var mestras = validos.filter(function (x) {
+      return x.fonte === "base-mestra-hifi";
+    });
+    if (mestras.length) validos = validos.filter(function (x) {
+      if (!/^pendente-/.test(String(x.fonte || ""))) return true;
+      var fam = familiaTipo(x);
+      if (!fam) return true;
+      return !mestras.some(function (y) {
+        return marcaChave(y.marcaAlvo) === marcaChave(x.marcaAlvo) &&
+          incompativeis[fam + "|" + familiaTipo(y)];
+      });
+    });
     // Vínculo manual do dono NÃO é outro filtro (2026-12-15, caso
     // 2848227/KN40962): a declaração manual VOLVO 2848227 tinha a
     // âncora HIFI KN40962 do grupo ativo SCANIA e a busca mostrava
@@ -439,7 +466,7 @@
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
       .toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
     if (marcaBruta.split(" ").indexOf("INTERNO") >= 0) return true;
-    if (pap === "INTERNO" || pap === "CAMBIO") return true; // transmissao: buscavel, sem card
+    if (pap === "INTERNO" || pap === "CAMBIO" || pap === "ARQUIVO") return true; // buscavel, sem card (arquivo: passageiro tipo conflitante, caso AL24 no WO-640)
     if (marcaPrincipal(marca) === "Hifi Filter" && /^HF\d+$/.test(cod)) return true;
     return false;
   }
