@@ -88,15 +88,23 @@ const FONTES = [
           if (/^[A-Z0-9][A-Z0-9./-]{2,}$/.test(c)) add(inferir(c) || padrao, c);
         }
       };
-      // Produtos: título (sufixo de até 2 letras: ACM288CA) + data/Código.
-      const reTit = /(?:^|\s)([A-Z]{1,4}\d{3,5}[A-Z]{0,2})\s+(?=\d{1,2}(?:st|nd|rd|th)\s|C[óo]digo)/g;
-      const titulos = [...t.matchAll(reTit)];
+      // Produtos: título (sufixo de até 2 letras: ACM288CA) + data/
+      // Código/Câmbio. Campo "Câmbio: CVT/ QR025" é a TRANSMISSÃO,
+      // nunca o produto: QR025 vinha como título Motorfix e o certo
+      // MFC193 (antes do campo Câmbio) sumia (caso Lucas WFC-257).
+      const reTit = /(?:^|\s)([A-Z]{1,4}\d{3,5}[A-Z]{0,2})\s+(?=\d{1,2}(?:st|nd|rd|th)\s|C[óo]digo|C[âa]mbio|Transmiss)/g;
+      const titulos = [...t.matchAll(reTit)].filter(m =>
+        !/(C[âa]mbio|Transmiss[ãa]o|Caixa)\s*:\s*(?:CVT|AT|MT|DSG|DCT)?\s*\/?\s*$/i
+          .test(t.slice(Math.max(0, m.index - 40), m.index + 1)));
       const segmentos = titulos.length
         ? titulos.map((m, i) => ({ titulo: m[1].toUpperCase(),
             corpo: t.slice(m.index, i + 1 < titulos.length ? titulos[i + 1].index : undefined) }))
         : [{ titulo: null, corpo: t }];
       for (const seg of segmentos) {
-        const corpo = seg.corpo.split(/ALGUMAS APLICA/i)[0];
+        // Remove o campo Câmbio/Transmissão inteiro: código de
+        // transmissão não é similar nem prova de citação.
+        const corpo = seg.corpo.split(/ALGUMAS APLICA/i)[0]
+          .replace(/(C[âa]mbio|Transmiss[ãa]o|Caixa)\s*:[\s\S]*?(?=C[óo]digo original:|C[óo]digo similar:|$)/gi, " ");
         const orig = corpo.match(/C[óo]digo original:\s*([\s\S]*?)(?=C[óo]digo similar:|$)/i);
         const sim = corpo.match(/C[óo]digo similar:\s*([\s\S]*?)$/i);
         const tokens = [seg.titulo, ...((orig ? orig[1] : "") + "," + (sim ? sim[1] : ""))
