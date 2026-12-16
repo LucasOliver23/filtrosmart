@@ -872,6 +872,7 @@ async function buscarNuvem(codigo,cfg,escolha){
   if(ids.length<8){
     const marcasPorCodigo=new Map();
     for(const m of todos){
+      if(m.papel==="cambio") continue; // codigo da transmissao nao e ponte
       if(!marcasPorCodigo.has(m.codigo_norm)) marcasPorCodigo.set(m.codigo_norm,new Set());
       marcasPorCodigo.get(m.codigo_norm).add(m.marca);}
     const fila=[...marcasPorCodigo.keys()]
@@ -880,13 +881,14 @@ async function buscarNuvem(codigo,cfg,escolha){
     for(let loteN=0;loteN<3&&fila.length&&ids.length<8&&novos<2;loteN++){
       const lote=fila.splice(0,40);
       const ms=await pegar(`/rest/v1/membros?codigo_norm=in.(${lote.join(",")})`+
-        `&select=declaracao_id,marca,codigo_norm&limit=1000`);
+        `&select=declaracao_id,marca,codigo_norm,papel&limit=1000`);
       if(!Array.isArray(ms)) break;
       // Ponte de expansão com prova (WFC-257 x WEOC-002 via OEM
       // QR025CHA da transmissão): 2+ códigos compartilhados ou ponte
       // de marca principal; OEM único não arrasta declaração vizinha.
       const compartilhadosPorDecl=new Map();
       for(const m of ms){
+        if(m.papel==="cambio") continue;
         if(vistos.has(m.declaracao_id)||idsDiretos.includes(m.declaracao_id)) continue;
         const marcasFonte=[...(marcasPorCodigo.get(m.codigo_norm)||[])];
         if(!marcasFonte.some(mf=>FM.ponteMarcaPermitida(mf,m.marca))) continue;
@@ -1657,8 +1659,7 @@ function linhasHtml(grupos){
       onclick="selecionarLinha('${esc(g.marca)}','${esc(c.codigo)}',this)"
       aria-label="Selecionar ${esc(g.marca)} ${esc(c.codigo)}">
       ${logoMarca(g.marca)}
-      <span class="linha-info"><b>${esc(g.marca)}</b><span>${esc(c.codigo)}</span>${
-        c.papel&&c.papel!=="concorrente"&&c.papel!=="base"&&c.papel!=="pendente"?`<small>${esc(c.papel)}</small>`:""}</span>
+      <span class="linha-info"><b>${esc(g.marca)}</b><span>${esc(c.codigo)}</span></span>
     </button>`).join("")).join("");
 }
 function selecionarLinha(marca,codigo,el){

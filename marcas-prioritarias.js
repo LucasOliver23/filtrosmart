@@ -439,7 +439,7 @@
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
       .toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
     if (marcaBruta.split(" ").indexOf("INTERNO") >= 0) return true;
-    if (pap === "INTERNO") return true;
+    if (pap === "INTERNO" || pap === "CAMBIO") return true; // transmissao: buscavel, sem card
     if (marcaPrincipal(marca) === "Hifi Filter" && /^HF\d+$/.test(cod)) return true;
     return false;
   }
