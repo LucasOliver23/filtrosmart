@@ -1563,7 +1563,7 @@ async function atualizarStats(tentativa){
 function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";setTimeout(()=>e.style.display="none",2200)}
 function preencherFaixaMarcas(){
   const el=$("faixa-marcas"); if(!el||!window.FiltroSmartMarcas)return;
-  const nomes=["TECFIL","WEGA","MAHLE","MANN","DONALDSON","FLEETGUARD","HENGST","UFI"];
+  const nomes=["TECFIL","WEGA","MAHLE","MANN","DONALDSON","FLEETGUARD","HENGST","UFI","NEWTEC"];
   el.innerHTML=nomes.map(n=>{const logo=window.FiltroSmartMarcas.logoMarca(n);
     return '<span class="fm">'+(logo?'<img src="'+logo+'" alt="'+n+'">':'<b>'+n+'</b>')+'</span>';}).join("")
     +'<span class="mais">e muito<br>mais…</span>';
