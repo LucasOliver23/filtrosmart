@@ -506,7 +506,7 @@
     </svg>
     <div class="titulo-app"><h1>Filtro<span>Smart</span></h1><p>Conversor de Filtros Automotivos</p></div>
     <div class="stats" id="stats" hidden>
-      <div class="stat"><b id="st-codigos">–</b><small>códigos</small></div>
+      <div class="stat"><b id="st-codigos">–</b><small>códigos únicos</small></div>
       <div class="stat"><b id="st-marcas">–</b><small>marcas</small></div>
       <div class="stat"><b id="st-decl">–</b><small>catálogos</small></div>
     </div>
@@ -1519,10 +1519,15 @@ async function atualizarStats(tentativa){
     // 0 membros = janela da limpeza do agente (apaga e reinsere) ou falha:
     // nao mostrar 0 enganoso; manter – e tentar de novo 1x em 5s.
     if(!total(m)&&!tentativa){setTimeout(()=>atualizarStats(1),5000);return;}
-    // Codigos/catalogos vem da contagem viva (inclui cruzamentos/vinculos
-    // extras fora da Base Mestra); catalogos subtrai registro stats e pendentes.
+    // Catalogos vem da contagem viva; catalogos subtrai registro stats
+    // e pendentes. Codigos = marca+codigo UNICO pesquisavel gravado
+    // pelo agente (stats.codigos_unicos): contar linhas de membros
+    // inflava com duplicado entre declaracoes (306 mil -> 299 mil ao
+    // aposentar planilhas Tecfil/Wega, sem perder codigo). Sem o
+    // campo (agente antigo), cai para a contagem viva de linhas.
     const catalogos=total(d)-(stats?1+(stats.pendentes||0):0); // stats + pendentes fora
-    $("st-codigos").textContent=total(m)?total(m).toLocaleString("pt-BR"):"–";
+    const codigosUnicos=stats&&stats.codigos_unicos?stats.codigos_unicos:total(m);
+    $("st-codigos").textContent=codigosUnicos?codigosUnicos.toLocaleString("pt-BR"):"–";
     $("st-decl").textContent=catalogos>0?catalogos.toLocaleString("pt-BR"):"–";
     $("st-marcas").textContent=stats&&stats.marcas?stats.marcas.toLocaleString("pt-BR"):"–"; return;
   }catch(e){if(!tentativa){setTimeout(()=>atualizarStats(1),5000);return;}}}
