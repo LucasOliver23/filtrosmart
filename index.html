@@ -248,6 +248,31 @@
   .subcartao-cambio .selo-opcao{color:#067647;font-size:12px;font-weight:800}
   .categoria .btn-mais-cambio{width:100%;min-height:34px;margin-top:6px;border:1px solid var(--line);
     border-radius:10px;background:#eef6ff;color:#075fb8;font-size:13px;font-weight:800}
+
+  /* Lubrificacao piloto (mockup aprovado Lucas 2026-12-16): secao
+     abaixo dos filtros, litros em destaque, sem fonte na tela. */
+  .lubrificacao{margin-top:22px}
+  .lubrificacao-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .lubrificacao-head h3{font-size:clamp(22px,4vw,28px);color:#06294f}
+  .lubrificacao-selo{background:#e8f3ff;color:#075fb8;border:1px solid #bcd9ff;
+    border-radius:999px;padding:5px 13px;font-size:13px;font-weight:800}
+  .lubrificacao-versao{color:var(--mut);font-weight:700;margin-top:4px}
+  .lubrificacao-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .lubrificacao-card{border:1.5px solid #9ec9f5;border-radius:16px;padding:16px;background:#fbfdff}
+  .lubrificacao-card .topo{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+  .lubrificacao-card h4{font-size:19px;color:#06294f;display:flex;gap:9px;align-items:center}
+  .lubrificacao-icone{width:38px;height:38px;border-radius:50%;background:#e8f3ff;
+    display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto}
+  .lubrificacao-litros{font-size:30px;font-weight:900;color:#06294f;white-space:nowrap}
+  .lubrificacao-linha{margin-top:7px;line-height:1.45}
+  .lubrificacao-aviso{margin-top:12px;border-radius:10px;padding:9px 12px;font-weight:800;font-size:14px}
+  .lubrificacao-aviso.ok{background:#e9f8f0;color:#067647}
+  .lubrificacao-aviso.atencao{background:#fff4e5;color:#b54708}
+  .lubrificacao-aviso.falta{background:#fde8e5;color:#b42318}
+  .lubrificacao-opcao{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+  .lubrificacao-opcao:first-of-type{border-top:0;margin-top:4px;padding-top:0}
+  @media(max-width:760px){.lubrificacao-grid{grid-template-columns:1fr}
+    .lubrificacao-litros{font-size:26px}}
   @media(max-width:1180px){.categorias{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media(max-width:1024px){main{padding-left:16px;padding-right:16px}.linhas{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media(max-width:760px){
@@ -2100,6 +2125,76 @@ async function trocarOpcaoCategoria(cat,codigo,btn){
   if(el){el.innerHTML='<span class="sem-similar">Buscando similares…</span>';
     renderSimilaresVeiculo(el,await similaresCategoria(codigo),{});}
 }
+
+// ---- Lubrificação piloto: arquivo separado, carregado sob demanda
+// no detalhe do veículo. Sem registro casado, a seção não aparece.
+// Fonte/proveniência fica fora do arquivo público (curadoria interna).
+let LUBRIFICACAO=null;
+async function carregarLubrificacao(){
+  if(LUBRIFICACAO) return LUBRIFICACAO;
+  const resp=await fetchOriginal("lubrificacao.json.gz");
+  if(!resp.ok) throw new Error("sem lubrificacao.json.gz");
+  const texto=await new Response(
+    resp.body.pipeThrough(new DecompressionStream("gzip"))).text();
+  LUBRIFICACAO=JSON.parse(texto);
+  return LUBRIFICACAO;
+}
+function litrosTxt(n){
+  return n==null?"— L":String(n).replace(".",",")+" L";
+}
+function avisoLubrificacao(aviso){
+  if(!aviso) return "";
+  const classe=aviso.tipo==="ok"?"ok":aviso.tipo==="falta"?"falta":"atencao";
+  return `<div class="lubrificacao-aviso ${classe}">${esc(aviso.texto)}</div>`;
+}
+function renderLubrificacao(registros){
+  if(!registros.length) return "";
+  return registros.map(r=>{
+    const m=r.motor_oleo||{};
+    const espec=[(m.viscosidade_sae||[]).join(" ou "),m.norma,m.aprovacao_oem]
+      .filter(Boolean).join(" · ");
+    const cartaoMotor=`<article class="lubrificacao-card">
+      <div class="topo"><h4><span class="lubrificacao-icone">🛢</span>Óleo do motor</h4>
+      <div class="lubrificacao-litros">${litrosTxt(m.litros_com_filtro)}</div></div>
+      ${espec?`<div class="lubrificacao-linha">${esc(espec)}</div>`:""}
+      <div class="lubrificacao-linha">${m.litros_com_filtro==null
+        ?"Litros com filtro: não confirmado":"Litros com filtro"}${
+        m.litros_sem_filtro!=null?` · sem filtro ${litrosTxt(m.litros_sem_filtro)}`:""}</div>
+      ${avisoLubrificacao(m.aviso)}</article>`;
+    const opcoes=(r.cambio_opcoes||[]).map(c=>{
+      const titulo=[c.tipo_rotulo,c.codigo].filter(Boolean).join(" ");
+      const litros=c.litros_total_referencia!=null
+        ?`Capacidade total/referência${c.litros_parcial_drenagem!=null
+          ?` · parcial ${litrosTxt(c.litros_parcial_drenagem)}`:""}`
+        :(c.litros_parcial_drenagem!=null
+          ?`Parcial por dreno ${litrosTxt(c.litros_parcial_drenagem)} · total não confirmado`
+          :"Total/parcial: não confirmado");
+      return `<div class="lubrificacao-opcao">
+        <div class="topo"><h4><span class="lubrificacao-icone">⚙</span>Óleo do câmbio</h4>
+        <div class="lubrificacao-litros">${litrosTxt(c.litros_total_referencia)}</div></div>
+        ${titulo?`<div class="lubrificacao-linha">${esc(titulo)}</div>`:""}
+        ${c.fluido?`<div class="lubrificacao-linha">${esc(c.fluido)}</div>`:""}
+        <div class="lubrificacao-linha">${esc(litros)}</div>
+        ${avisoLubrificacao(c.aviso)}</div>`;
+    }).join("");
+    const cartaoCambio=opcoes?`<article class="lubrificacao-card">${opcoes}</article>`:"";
+    return `<section class="lubrificacao">
+      <div class="lubrificacao-head"><h3>Lubrificação</h3>
+      <span class="lubrificacao-selo">motor + câmbio</span></div>
+      ${r.rotulo?`<div class="lubrificacao-versao">${esc(r.rotulo)}</div>`:""}
+      <div class="lubrificacao-grid">${cartaoMotor}${cartaoCambio}</div>
+    </section>`;
+  }).join("");
+}
+async function mostrarLubrificacao(v){
+  const el=$("lubrificacao-veiculo"); if(!el) return;
+  try{
+    const dados=await carregarLubrificacao();
+    const registros=window.FiltroSmartMarcas
+      .lubrificacaoDoVeiculo(dados.registros,v);
+    el.innerHTML=renderLubrificacao(registros);
+  }catch(e){ el.innerHTML=""; }
+}
 async function mostrarVeiculo(indice,opcoes){
   const v=veiculosOpcoes[indice]; if(!v) return;
   veiculoSelecionado=indice; veiculoTela="detalhe";
@@ -2231,7 +2326,9 @@ async function mostrarVeiculo(indice,opcoes){
     <h3 class="veiculo-titulo">${esc(v.montadora)} ${esc(v.modelo)} ${esc(v.motor)}</h3>
     <p class="veiculo-sub">${esc([v.ano_de&&v.ano_ate?v.ano_de+" – "+v.ano_ate:"",
       v.descricao,v.combustivel].filter(Boolean).join(" · "))}</p>
-    <div class="categorias">${cartoes||'<p class="veiculo-sub">Sem filtros cadastrados para esta versão.</p>'}</div>`;
+    <div class="categorias">${cartoes||'<p class="veiculo-sub">Sem filtros cadastrados para esta versão.</p>'}</div>
+    <div id="lubrificacao-veiculo"></div>`;
+  mostrarLubrificacao(v);
   window.scrollTo({top:$("painel-aplicacoes").offsetTop,behavior:"smooth"});
   for(const [cat] of categorias){
     const item=v.filtros[cat]; if(!item) continue;
