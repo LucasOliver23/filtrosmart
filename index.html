@@ -70,6 +70,12 @@
     border-radius:999px;font-size:12px;font-weight:800;margin:6px 5px 0 0}
   .selo.tipo{background:#e8f3ff;color:#075fb8;border-color:#bcd9ff}
   .desc{color:var(--mut);font-size:13px;margin-top:7px;line-height:1.5;white-space:pre-line}
+  .ficha-medidas{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;
+    background:#f2f7fd;border:1px solid #d3e4f5;border-radius:12px;padding:9px 11px;font-size:13.5px}
+  .ficha-medidas b{color:#073a75}
+  .ficha-medidas .medida{background:#fff;border:1px solid #d3e4f5;border-radius:999px;
+    padding:3px 10px;font-weight:700;color:#26384d;white-space:nowrap}
+  .medidas-veiculo{color:#44566c;font-size:12.5px;margin-top:5px;font-weight:600}
   .contador{color:#33475f;font-size:14px;margin-top:12px;line-height:1.5}
   .contador b{color:#075fb8}
   .confirmacao{background:#eaf4ff;border:1px solid #bcd9ff;border-radius:17px;padding:16px;margin-top:16px}
@@ -1721,6 +1727,7 @@ function selecionarLinha(marca,codigo,el){
   document.querySelectorAll(".linha-similar.sel").forEach(x=>x.classList.remove("sel"));
   if(el)el.classList.add("sel");
   atualizarConfirmacao();
+  atualizarFichaMedidas(marca,codigo);
   toast(marca+" "+codigo+" selecionado — confirmação no final da página");
 }
 function focarConfirmacao(marca,codigo){
@@ -1732,6 +1739,70 @@ function focarConfirmacao(marca,codigo){
   }
   document.querySelector(".confirmacao")?.scrollIntoView({behavior:"smooth",block:"center"});
   sel?.focus({preventScroll:true});
+}
+// ---- Medidas e rosca (etapa 1: Tecfil/Wega/Automotiv oficiais) ----
+// Arquivo separado medidas.json.gz; sem medida provada, nada aparece.
+let MEDIDAS=null, medidasPromise=null;
+function carregarMedidas(){
+  if(MEDIDAS) return Promise.resolve(MEDIDAS);
+  if(!medidasPromise) medidasPromise=(async()=>{
+    try{
+      const resp=await fetchOriginal("medidas.json.gz");
+      if(!resp.ok) throw new Error("sem medidas.json.gz");
+      const texto=await new Response(
+        resp.body.pipeThrough(new DecompressionStream("gzip"))).text();
+      MEDIDAS=JSON.parse(texto).medidas||{};
+    }catch(e){ MEDIDAS={}; }
+    return MEDIDAS;
+  })();
+  return medidasPromise;
+}
+const normCodMed=c=>String(c||"").replace(/[^A-Z0-9]/gi,"").toUpperCase();
+function medidasDe(marca,codigo){
+  if(!MEDIDAS) return null;
+  return MEDIDAS[String(marca||"").toUpperCase()+"|"+normCodMed(codigo)]||null;
+}
+function fmtMed(n){return String(n).replace(".",",")}
+function partesMedidas(m){
+  if(!m) return [];
+  const p=[];
+  if(m.a)p.push("Altura "+fmtMed(m.a)+" mm");
+  if(m.c&&m.l)p.push(fmtMed(m.c)+" × "+fmtMed(m.l)+" mm");
+  else if(m.c)p.push("Comprimento "+fmtMed(m.c)+" mm");
+  else if(m.l)p.push("Largura "+fmtMed(m.l)+" mm");
+  if(m.de)p.push("Ø externo "+fmtMed(m.de)+" mm");
+  if(m.di)p.push("Ø interno "+fmtMed(m.di)+" mm");
+  if(m.do)p.push("Ø interno do O'ring "+fmtMed(m.do)+" mm");
+  if(m.r)p.push("Rosca "+m.r);
+  if(m.v===2)p.push("Válvulas anti-retorno + alívio");
+  return p;
+}
+function fichaMedidasHtml(marca,codigo){
+  const partes=partesMedidas(medidasDe(marca,codigo));
+  if(!partes.length) return "";
+  return `<div class="ficha-medidas"><b>Medidas · ${esc(marca)} ${esc(codigo)}</b>`+
+    partes.map(p=>`<span class="medida">${esc(p)}</span>`).join("")+"</div>";
+}
+// Ficha do resultado: a do código em destaque/selecionado; sem ela,
+// a de um principal do grupo com medida provada (rotulada com o
+// código dela, nunca como se fosse do pesquisado).
+async function atualizarFichaMedidas(marca,codigo){
+  const el=$("ficha-medidas"); if(!el||!resultadoAtual) return;
+  await carregarMedidas();
+  if(!$("ficha-medidas")) return;
+  let html=fichaMedidasHtml(marca,codigo);
+  if(!html){
+    const org=resultadoAtual.org;
+    outer:
+    for(const pref of ["TECFIL","WEGA","AUTOMOTIV"])
+      for(const g of [...org.principais,...org.resto])
+        if(String(g.marca).toUpperCase()===pref)
+          for(const c of g.codigos){
+            html=fichaMedidasHtml(g.marca,c.codigo);
+            if(html) break outer;
+          }
+  }
+  $("ficha-medidas").innerHTML=html;
 }
 function renderResultado(){
   if(!resultadoAtual) return;
@@ -1780,6 +1851,7 @@ function renderResultado(){
       </div>
     </div>
     ${tf.descricao&&!tipoPT.generica?`<div class="desc">${esc(tf.descricao.slice(0,300))}</div>`:""}
+    <div id="ficha-medidas"></div>
     ${resultadoAtual.opcoes&&resultadoAtual.opcoes.length>1
       ? `<button type="button" class="btn-largo" onclick="voltarEscolha()">↩ Este código existe em outro filtro — trocar</button>` : ""}
     <div class="similares-barra"><span aria-hidden="true">▽</span><h3>Filtros Similares</h3>
@@ -1817,6 +1889,7 @@ function renderResultado(){
     </section>
    </article>`;
   atualizarConfirmacao();
+  atualizarFichaMedidas(destaque.marca,destaque.codigo);
   document.querySelectorAll(".linha-similar").forEach(x=>
     x.classList.toggle("sel",x.dataset.chave===resultadoAtual.selecionado));
 }
@@ -2203,6 +2276,7 @@ async function mostrarVeiculo(indice,opcoes){
     return `<article class="categoria" data-categoria="${cat}">
       <div class="categoria-head"><h3>${titulo}</h3>
       <div class="tecfil-codigo${classeCor}"><small>${esc(item.marca||v.fonte_marca||"Tecfil")}</small>${esc(item.codigo)}</div></div>${cor}
+      <div class="medidas-veiculo" data-medidas-marca="${esc(item.marca||v.fonte_marca||"Tecfil")}" data-medidas-codigo="${esc(item.codigo)}"></div>
       ${cat==="cabine"&&v.local?`<div class="alt">Local da cabine: ${esc(v.local)}</div>`:""}
       <div class="similares-mini" id="sim-${cat}"><span class="sem-similar">Buscando similares…</span></div>
       ${(item.alternativas||[]).length?`<div class="alt">Duas opções neste veículo — confira qual é a sua:</div>
@@ -2294,6 +2368,13 @@ async function mostrarVeiculo(indice,opcoes){
       v.descricao,v.combustivel].filter(Boolean).join(" · "))}</p>
     <div class="categorias">${cartoes||'<p class="veiculo-sub">Sem filtros cadastrados para esta versão.</p>'}</div>`;
   window.scrollTo({top:$("painel-aplicacoes").offsetTop,behavior:"smooth"});
+  carregarMedidas().then(()=>{
+    document.querySelectorAll(".medidas-veiculo").forEach(el=>{
+      const partes=partesMedidas(medidasDe(
+        el.dataset.medidasMarca,el.dataset.medidasCodigo));
+      el.textContent=partes.length?"📐 "+partes.join(" · "):"";
+    });
+  });
   for(const [cat] of categorias){
     const item=v.filtros[cat]; if(!item) continue;
     const itens=await similaresCategoria(item.codigo,item.marca||v.fonte_marca||"Tecfil",cat);
