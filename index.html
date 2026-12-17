@@ -899,7 +899,8 @@ async function buscarNuvem(codigo,cfg,escolha){
   if(ids.length<8){
     const marcasPorCodigo=new Map();
     for(const m of todos){
-      if(m.papel==="cambio") continue; // codigo da transmissao nao e ponte
+      if(m.papel==="cambio"||m.papel==="arquivo"||
+         FM.ehCodigoPalavra(m.codigo_norm)) continue; // transmissao/palavra nao e ponte
       if(!marcasPorCodigo.has(m.codigo_norm)) marcasPorCodigo.set(m.codigo_norm,new Set());
       marcasPorCodigo.get(m.codigo_norm).add(m.marca);}
     const fila=[...marcasPorCodigo.keys()]
@@ -915,7 +916,8 @@ async function buscarNuvem(codigo,cfg,escolha){
       // de marca principal; OEM único não arrasta declaração vizinha.
       const compartilhadosPorDecl=new Map();
       for(const m of ms){
-        if(m.papel==="cambio") continue;
+        if(m.papel==="cambio"||m.papel==="arquivo"||
+           FM.ehCodigoPalavra(m.codigo_norm)) continue;
         if(vistos.has(m.declaracao_id)||idsDiretos.includes(m.declaracao_id)) continue;
         const marcasFonte=[...(marcasPorCodigo.get(m.codigo_norm)||[])];
         if(!marcasFonte.some(mf=>FM.ponteMarcaPermitida(mf,m.marca))) continue;
@@ -940,8 +942,27 @@ async function buscarNuvem(codigo,cfg,escolha){
       const mestrasProvadas=declCand.filter(d=>
         d.fonte==="base-mestra-hifi"&&
         FM.ponteMestraPermitida(compartilhadosPorDecl.get(d.id)));
-      const mestraProvada=mestrasProvadas.length===1
+      let mestraProvada=mestrasProvadas.length===1
         ? mestrasProvadas[0].id : null;
+      // Variante rival (auditoria 2026-12-17): se a pendente direta
+      // tambem toca OUTRO grupo mestra direto com marca principal
+      // exata (ex. cabine carvao SC5002CA x normal SC5002 via
+      // LAK11), puxar o vencedor fundiria as variantes na tela.
+      // Espelha o agente: rival com principal = conflito, fila
+      // decide, nenhum grupo mestra novo entra na expansao.
+      if(mestraProvada!=null){
+        const chavesNaoMestra=new Set(membrosDiretos
+          .filter(m=>{const d=declDiretas.find(x=>x.id===m.declaracao_id);
+            return d&&d.fonte!=="base-mestra-hifi"&&
+              m.papel!=="cambio"&&m.papel!=="arquivo";})
+          .map(m=>FM.marcaChave(m.marca)+"|"+m.codigo_norm));
+        const rivalDireto=declDiretas.some(d=>
+          d.fonte==="base-mestra-hifi"&&d.id!==mestraProvada&&
+          membrosDiretos.some(m=>m.declaracao_id===d.id&&
+            FM.marcaPrincipal(m.marca)&&
+            chavesNaoMestra.has(FM.marcaChave(m.marca)+"|"+m.codigo_norm)));
+        if(rivalDireto) mestraProvada=null;
+      }
       for(const d of declCand){
         if(ids.length>=8||novos>=2) break;
         if(d.fonte==="base-mestra-hifi"&&!diretoManual&&

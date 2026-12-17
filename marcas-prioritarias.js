@@ -256,13 +256,49 @@
     // criava escolha falsa; Donaldson oficial cruza R010053 com
     // SHANGHAI DIESEL S00022297). WEICHAI = WEICHAI POWER idem.
     "SHANGHAI": "SHANGHAI ENGINES", "SHANGHAI DIESEL": "SHANGHAI ENGINES",
-    "WEICHAI": "WEICHAI POWER"
+    "WEICHAI": "WEICHAI POWER",
+    // Auditoria base toda 2026-12-17: mesma montadora/marca, grafia
+    // curta x completa criava escolha falsa igual Shanghai
+    // (MERCEDES x MERCEDES-BENZ: 657 codigos). FIAT x FIAT ALLIS e
+    // VOLVO x VOLVO PENTA NAO entram: divisoes diferentes.
+    "MERCEDES": "MERCEDES BENZ", "ATLAS": "ATLAS COPCO",
+    "BALDWIN FILTERS": "BALDWIN", "VOX ANTIGO": "VOX",
+    "SEINECA ANTIGO": "SEINECA", "SCHUCK": "SHUCK",
+    "GENERAL MOTORS": "GM",
+    "MASSEY FERGUSON AGCO": "MASSEY FERGUSON",
+    "CLARK EMPILHADEIRAS": "CLARK", "HIDRAFIL FILT": "HIDRAFIL",
+    "MVS INPECA": "INPECA", "FIAT IVECO": "IVECO",
+    "VALMET": "VALTRA", "VALTRA VALMET": "VALTRA"
   };
   var ALIAS_EXIBICAO = {
     "SHANGHAI": "Shanghai Engines", "SHANGHAI DIESEL": "Shanghai Engines",
     "SHANGHAI ENGINES": "Shanghai Engines",
-    "WEICHAI": "WEICHAI POWER"
+    "WEICHAI": "WEICHAI POWER",
+    "MERCEDES": "MERCEDES-BENZ", "MERCEDES BENZ": "MERCEDES-BENZ",
+    "ATLAS": "ATLAS COPCO", "BALDWIN FILTERS": "BALDWIN",
+    "VOX ANTIGO": "VOX", "SEINECA ANTIGO": "SEINECA",
+    "SCHUCK": "SHUCK", "GENERAL MOTORS": "GM",
+    "MASSEY FERGUSON AGCO": "MASSEY FERGUSON",
+    "CLARK EMPILHADEIRAS": "CLARK", "HIDRAFIL FILT": "HIDRAFIL",
+    "MVS INPECA": "INPECA", "FIAT IVECO": "IVECO",
+    "VALMET": "VALTRA", "VALTRA VALMET": "VALTRA"
   };
+  // Palavra gravada como codigo (auditoria 2026-12-17): ACCCARB em
+  // 31 grupos, AIRCABINE/CARBURANT idem, nome de marca no campo
+  // codigo. Nao e codigo de filtro: nunca ponte de expansao.
+  var CODIGOS_PALAVRA = {};
+  ("ACCCARB ACCCARBURANT ACCGAZ ACCOIL AIRCABINE AIRMOT " +
+   "AIRDEPOUSSIERAGE AIRDRYER HUILEMOT CARBURANT XANFIL " +
+   "FORADELINHA FORADELINHAAUTOMOTIVDOBRASIL AUTOMOTIVDOBRASIL " +
+   "DONALDSON FLEETGUARD UNIFILTER BALDWIN TURBO MASSEYFERGUSON " +
+   "TECFIL HENGST MAHLE JOHNDEERE ATLASCOPCO INGERSOLLRAND " +
+   "CATERPILLAR YANMAR ALLISON WEGA MANN UFI MOTORFIX NEWTEC " +
+   "PARKER BOSCH FRAM WIX").split(" ").forEach(function (c) {
+    CODIGOS_PALAVRA[c] = 1;
+  });
+  function ehCodigoPalavra(codigo) {
+    return !!CODIGOS_PALAVRA[normCodigo(codigo)];
+  }
   function marcaChave(marca) {
     var canonica = marcaPrincipal(marca);
     if (canonica) return normalizarMarca(canonica);
@@ -298,7 +334,7 @@
   function ponteExpansaoPermitida(compartilhados) {
     var codigos = new Set(), principal = false;
     (compartilhados || []).forEach(function (x) {
-      if (!x) return;
+      if (!x || ehCodigoPalavra(x.codigo)) return;
       codigos.add(normCodigo(x.codigo));
       if (marcaPrincipal(x.marca)) principal = true;
     });
@@ -319,7 +355,7 @@
   function ponteMestraPermitida(compartilhados) {
     var principais = new Set();
     (compartilhados || []).forEach(function (x) {
-      if (!x || !x.exata) return;
+      if (!x || !x.exata || ehCodigoPalavra(x.codigo)) return;
       var canonica = marcaPrincipal(x.marca);
       if (canonica) principais.add(canonica);
     });
@@ -1258,6 +1294,7 @@
     ponteMarcaPermitida: ponteMarcaPermitida,
     ponteExpansaoPermitida: ponteExpansaoPermitida,
     ponteMestraPermitida: ponteMestraPermitida,
+    ehCodigoPalavra: ehCodigoPalavra,
     tipoChave: tipoChave,
     opcoesColisao: opcoesColisao,
     textoVeiculo: textoVeiculo,
