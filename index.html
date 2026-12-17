@@ -886,8 +886,10 @@ async function buscarNuvem(codigo,cfg,escolha){
   const declPorId=new Map(declDiretas.map(d=>[d.id,d]));
   let todos=membrosDiretos.filter(m=>vistos.has(m.declaracao_id));
   // Expansão guardada: segue código para pendente/cruzamento só com
-  // prova (ponteExpansaoPermitida) e nunca atravessa para outro grupo
-  // da Base Mestra — EXCEÇÃO vínculo manual do dono (2026-12-15, caso
+  // prova (ponteExpansaoPermitida) e só atravessa para grupo da
+  // Base Mestra com 2+ marcas principais exatas e candidato único
+  // (ponteMestraPermitida, caso FCD-30157/R010053) — além do
+  // vínculo manual do dono (2026-12-15, caso
   // CE7737/SN30086): ele é ordem explícita do dono ligando o código
   // novo ao grupo ativo pela âncora marca+código exata; barrar a Base
   // Mestra aqui deixava o CE7737 num cadastro solto sem os originais
@@ -931,10 +933,21 @@ async function buscarNuvem(codigo,cfg,escolha){
       if(!candidatos.length) continue;
       const declCand=await pegar(
         `/rest/v1/declaracoes?id=in.(${candidatos.join(",")})&select=*`);
+      // Grupo mestra so entra na expansao com prova forte e UNICA
+      // (FCD-30157: Donaldson+Fleetguard exatos apontam SN25167;
+      // SN25195 so compartilha OEM). Dois mestras provados =
+      // conflito de verdade, nenhum entra e a fila do dono decide.
+      const mestrasProvadas=declCand.filter(d=>
+        d.fonte==="base-mestra-hifi"&&
+        FM.ponteMestraPermitida(compartilhadosPorDecl.get(d.id)));
+      const mestraProvada=mestrasProvadas.length===1
+        ? mestrasProvadas[0].id : null;
       for(const d of declCand){
         if(ids.length>=8||novos>=2) break;
-        if(d.fonte==="base-mestra-hifi"&&!diretoManual) continue;
-        if(todos.length>=30&&d.fonte!=="vinculo-manual"&&!diretoManual) continue;
+        if(d.fonte==="base-mestra-hifi"&&!diretoManual&&
+           d.id!==mestraProvada) continue;
+        if(todos.length>=30&&d.fonte!=="vinculo-manual"&&!diretoManual&&
+           d.id!==mestraProvada) continue;
         vistos.add(d.id); ids.push(d.id); declPorId.set(d.id,d); novos++;
       }
     }
@@ -1010,7 +1023,7 @@ MOTORFIX:["#6a1b9a","#fff"],FILTRON:["#37474f","#fff"],KNECHT:["#455a64","#fff"]
 AUTOMOTIV:["#00838f","#fff"],"ORIGINAL FILTER":["#283593","#fff"],"TURBO FILTROS":["#ad1457","#fff"],
 "FILTROS BRASIL":["#2e7d32","#fff"],OEM:["#26384d","#fff"]};
 // Logo da marca em caixinha branca uniforme (data URI embutida no mapa
-// de marcas-prioritarias.js; nenhuma pasta de imagens para publicar). Sem logo mapeada (Unifilter, Automotiv e marcas
+// de marcas-prioritarias.js; nenhuma pasta de imagens para publicar). Sem logo mapeada (Unifilter e marcas
 // fora das principais) ou se a imagem falhar: nome em texto estilizado.
 function logoMarca(marca){const m=String(marca||"").toUpperCase();
   const c=CORES_MARCA[m]||["#26384d","#fff"];
@@ -1563,7 +1576,7 @@ async function atualizarStats(tentativa){
 function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";setTimeout(()=>e.style.display="none",2200)}
 function preencherFaixaMarcas(){
   const el=$("faixa-marcas"); if(!el||!window.FiltroSmartMarcas)return;
-  const nomes=["TECFIL","WEGA","MAHLE","MANN","DONALDSON","FLEETGUARD","HENGST","UFI","NEWTEC"];
+  const nomes=["TECFIL","WEGA","MAHLE","MANN","DONALDSON","FLEETGUARD","AUTOMOTIV","HENGST","UFI","NEWTEC"];
   el.innerHTML=nomes.map(n=>{const logo=window.FiltroSmartMarcas.logoMarca(n);
     return '<span class="fm">'+(logo?'<img src="'+logo+'" alt="'+n+'">':'<b>'+n+'</b>')+'</span>';}).join("")
     +'<span class="mais">e muito<br>mais…</span>';
