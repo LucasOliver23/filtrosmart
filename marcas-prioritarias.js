@@ -533,6 +533,63 @@
     }
   }
 
+  // Por Veículo já sabe marca + categoria do código (ex.: Onix Turbo,
+  // ar de cabine Tecfil ACP008). A busca só pelo código é ambígua
+  // porque ACP-008 também é Premium Filters em outro grupo de cabine
+  // (SC5061, AKX35163/CU2545); o grupo Tecfil é SC5134CA
+  // (AKX35725/CU24003). Sem passar marca/categoria, o cartão ficava
+  // vazio. Esta escolha usa só prova do contexto: marca exata; se a
+  // mesma marca tem tipos diferentes, categoria do veículo; depois
+  // a linha do próprio produto (marcaBase+codigoBase exatos). Se
+  // ainda sobrar mais de uma, devolve null e nada é chutado.
+  function escolherOpcaoVeiculo(opcoes, marca, categoria, codigo) {
+    var lista = (opcoes || []).slice();
+    if (!lista.length) return null;
+    if (lista.length === 1) return lista[0];
+    var mesmaMarca = lista.filter(function (o) {
+      return marcaChave(o.marca) === marcaChave(marca);
+    });
+    if (mesmaMarca.length) lista = mesmaMarca;
+    if (lista.length === 1) return lista[0];
+    var esperado = {
+      oleo: "LUBRIFICANTE", oleo2: "LUBRIFICANTE", bypass: "LUBRIFICANTE",
+      ar: "AR", ar2: "AR", kit_ar: "KIT AR",
+      comb: "COMBUSTÍVEL", comb2: "COMBUSTÍVEL",
+      separador_sem: "COMBUSTÍVEL", separador_com: "COMBUSTÍVEL",
+      separador_blindado: "COMBUSTÍVEL",
+      cabine: "AR CONDICIONADO", cabine_carvao: "AR CONDICIONADO",
+      hidraulico: "HIDRÁULICO", hidraulico_ext: "HIDRÁULICO",
+      hidraulico_int: "HIDRÁULICO", direcao: "HIDRÁULICO",
+      transmissao: "HIDRÁULICO", transmissao_ext: "HIDRÁULICO",
+      transmissao_int: "HIDRÁULICO", cambio_aut: "CÂMBIO",
+      arla: "ARLA / UREIA", arrefecimento: "ARREFECIMENTO",
+      desumidificador: "AR", desumidificador_coalescente: "AR",
+      kit: "KIT"
+    }[categoria];
+    if (esperado) {
+      var porTipo = lista.filter(function (o) {
+        return tipoChave(o.tipo, o.descricao) === esperado;
+      });
+      if (porTipo.length) lista = porTipo;
+      if (lista.length === 1) return lista[0];
+      // Kit x peça avulsa da mesma família: categoria sem "kit"
+      // prefere a peça; categoria kit já foi resolvida acima.
+      if (esperado.indexOf("KIT") !== 0) {
+        var semKit = lista.filter(function (o) {
+          return tipoChave(o.tipo, o.descricao).indexOf("KIT ") !== 0;
+        });
+        if (semKit.length) lista = semKit;
+        if (lista.length === 1) return lista[0];
+      }
+    }
+    var propria = lista.filter(function (o) {
+      return marcaChave(o.marcaBase) === marcaChave(marca) &&
+        normCodigo(o.codigoBase) === normCodigo(codigo);
+    });
+    if (propria.length === 1) return propria[0];
+    return null;
+  }
+
   // Código interno de planilha: existe na base para ligar as declarações,
   // mas NÃO é código de produto para mostrar ao usuário (pedido do Lucas
   // em 2026-12-11: na Hifi aparecia HF050850 ao lado do código normal).
@@ -1271,6 +1328,7 @@
     ehCodigoPalavra: ehCodigoPalavra,
     tipoChave: tipoChave,
     opcoesColisao: opcoesColisao,
+    escolherOpcaoVeiculo: escolherOpcaoVeiculo,
     textoVeiculo: textoVeiculo,
     interpretarBuscaVeiculo: interpretarBuscaVeiculo,
     buscarVeiculos: buscarVeiculos,

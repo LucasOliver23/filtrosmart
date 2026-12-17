@@ -1009,6 +1009,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let ultimo=null;
 let resultadoAtual=null;   // {codigo, org, d0, expandido, selecionado}
+let contextoBuscaVeiculo=null; // {codigo, marca, categoria} do Por Veículo
 let ultimaEscolha=null;    // {codigo, opcoes} p/ voltar à escolha de colisão
 let itensConfirmacaoAtual=[];
 const CORES_MARCA={TECFIL:["#0057b8","#fff"],WEGA:["#e30613","#fff"],DONALDSON:["#eaf4ff","#004b8d"],
@@ -1617,7 +1618,13 @@ function apagarHistorico(){migrarListasAntigas();
   if(k)localStorage.removeItem(k); // so o da conta atual
   renderLista("historico");
   toast("Histórico apagado ✓");}
-function ir(codigo){$("q").value=codigo;aba("resultado");buscar();window.scrollTo({top:0,behavior:"smooth"})}
+function ir(codigo){contextoBuscaVeiculo=null;$("q").value=codigo;aba("resultado");buscar();window.scrollTo({top:0,behavior:"smooth"})}
+function irVeiculo(codigo,marca,categoria){
+  // O cartão do veículo já sabe marca+categoria: "Ver todos" abre o
+  // grupo certo sem pedir escolha de novo (ACP008 Tecfil x Premium).
+  contextoBuscaVeiculo={codigo,marca,categoria};
+  $("q").value=codigo;aba("resultado");buscar();
+  window.scrollTo({top:0,behavior:"smooth"});}
 async function buscar(escolha){
   if(!temSessao()){atualizarBoasVindas();toast("Entre com sua conta para pesquisar");return;}
   const codigo=$("q").value.trim(); if(!codigo)return;
@@ -1625,7 +1632,13 @@ async function buscar(escolha){
   const r=await (await fetch("/api/buscar?codigo="+encodeURIComponent(codigo)+
     (escolha?"&escolha="+encodeURIComponent(escolha):""))).json();
   ultimo=r;
-  if(r.ambiguo){ renderEscolha(r); return; }
+  if(r.ambiguo){
+    const ctx=contextoBuscaVeiculo;
+    const opcao=ctx&&normJs(ctx.codigo)===normJs(codigo)
+      ? window.FiltroSmartMarcas.escolherOpcaoVeiculo(
+          r.opcoes,ctx.marca,ctx.categoria,codigo) : null;
+    if(opcao){ contextoBuscaVeiculo=null; return buscar(opcao.escolha); }
+    renderEscolha(r); return; }
   if(!r.encontrado){
     $("painel-resultado").innerHTML=`<div class="card vazio">🤔<br><b>${esc(codigo.toUpperCase())} ainda não foi encontrado</b><br>
       Não vamos inventar um similar. Peça a investigação que a gente confere para você.
@@ -2091,11 +2104,23 @@ async function buscarVeiculo(){
   renderOpcoesVeiculo(achados.slice(0,12),
     "Achamos mais de uma opção — qual é o seu?",{consulta});
 }
-async function similaresCategoria(codigo){
-  if(cacheSimilaresVeiculo.has(codigo)) return cacheSimilaresVeiculo.get(codigo);
+async function similaresCategoria(codigo,marca,categoria){
+  // Marca+categoria fazem parte da identidade no Por Veículo: ACP008
+  // Tecfil (Onix, SC5134CA) x ACP-008 Premium (SC5061) é colisão na
+  // busca só pelo código e o cartão ficava vazio. Com o contexto, a
+  // opção provada abre direto; sem prova, continua vazio honesto.
+  const chave=[marca||"",categoria||"",codigo].join("|");
+  if(cacheSimilaresVeiculo.has(chave)) return cacheSimilaresVeiculo.get(chave);
   let itens=[];
   try{
-    const r=await (await fetch("/api/buscar?codigo="+encodeURIComponent(codigo))).json();
+    let r=await (await fetch("/api/buscar?codigo="+encodeURIComponent(codigo))).json();
+    if(r.encontrado&&r.ambiguo){
+      const opcao=window.FiltroSmartMarcas.escolherOpcaoVeiculo(
+        r.opcoes,marca,categoria,codigo);
+      if(opcao) r=await (await fetch("/api/buscar?codigo="+
+        encodeURIComponent(codigo)+"&escolha="+
+        encodeURIComponent(opcao.escolha))).json();
+    }
     if(r.encontrado&&!r.ambiguo){
       const brutos=[];
       for(const d of r.declaracoes) for(const g of d.grupos) brutos.push(g);
@@ -2103,8 +2128,8 @@ async function similaresCategoria(codigo){
       itens=org.principais.slice(0,5)
         .map(g=>({marca:g.marca,codigo:g.codigos[0].codigo}));
     }
-  }catch(e){ /* sem similares: cartão mostra só o Tecfil */ }
-  cacheSimilaresVeiculo.set(codigo,itens);
+  }catch(e){ /* sem similares: cartão mostra só o código do veículo */ }
+  cacheSimilaresVeiculo.set(chave,itens);
   return itens;
 }
 function seloOpcao(item,codigo,indice){
@@ -2130,10 +2155,10 @@ async function trocarOpcaoCategoria(cat,codigo,btn){
   const head=cartao.querySelector(".tecfil-codigo");
   if(head) head.innerHTML=`<small>${esc(btn.dataset.marca||"Tecfil")}</small>${esc(codigo)}`;
   const todos=cartao.querySelector(".btn-todos");
-  if(todos) todos.setAttribute("onclick",`ir('${codigo.replace(/'/g,"")}')`);
+  if(todos) todos.setAttribute("onclick",`irVeiculo('${codigo.replace(/'/g,"")}','${(btn.dataset.marca||"Tecfil").replace(/'/g,"")}','${cat}')`);
   const el=cartao.querySelector(".similares-mini");
   if(el){el.innerHTML='<span class="sem-similar">Buscando similares…</span>';
-    renderSimilaresVeiculo(el,await similaresCategoria(codigo),{});}
+    renderSimilaresVeiculo(el,await similaresCategoria(codigo,btn.dataset.marca||"Tecfil",cat),{});}
 }
 
 async function mostrarVeiculo(indice,opcoes){
@@ -2185,7 +2210,7 @@ async function mostrarVeiculo(indice,opcoes){
         `<button type="button" class="opcao-categoria${idx===0?" ativa":""}" data-marca="${esc(item.marca||"Tecfil")}" onclick="trocarOpcaoCategoria('${cat}','${esc(cod)}',this)">${esc(item.marca||"Tecfil")} ${esc(cod)} · <span class="selo-opcao">${esc(seloOpcao(item,cod,idx))}</span></button>`).join("")}</div>`:""}
       ${altItem?`<div class="alt">${altRotulo} ${esc(altItem.marca||v.fonte_marca||"Tecfil")}: <b class="${altItem.cor==="fora"?"fora":""}">${esc(altItem.codigo)}</b>${altItem.cor==="fora"?" (fora de linha)":""}${
         cat==="oleo"?" — não é o filtro principal":""}</div>`:""}
-      <button type="button" class="btn-todos" onclick="ir('${esc(item.codigo)}')">
+      <button type="button" class="btn-todos" onclick="irVeiculo('${esc(item.codigo)}','${esc(item.marca||v.fonte_marca||"Tecfil")}','${cat}')">
         Ver todos os similares</button>
     </article>`;
   });
@@ -2210,7 +2235,7 @@ async function mostrarVeiculo(indice,opcoes){
       const selos=obsUteis(e).filter(o=>!obsComuns.includes(o))
         .map(o=>o.replace(/^filtro\s+/i,""));
       const selo=[junta,...selos].filter(Boolean).join(" · ");
-      return `<button type="button" class="cambio-opcao" onclick="ir('${esc(e.codigo)}')">
+      return `<button type="button" class="cambio-opcao" onclick="irVeiculo('${esc(e.codigo)}','Wega','cambio_aut')">
         ${logoMarca("Wega")}<div class="similar-info"><small>Wega${selo?` · <span class="junta">${esc(selo)}</span>`:""}</small><b>${esc(e.rotulo||e.codigo)}</b></div>
       </button>`;
     };
@@ -2224,14 +2249,14 @@ async function mostrarVeiculo(indice,opcoes){
           const wegas=(cambioTecfil.wega_opcoes&&cambioTecfil.wega_opcoes[cod])||[];
           const wegaHtml=wegas.map(w=>{
             const e=cambio.find(x=>normCod(x.codigo)===normCod(w));
-            return e?opcaoHtml(e):`<button type="button" class="cambio-opcao" onclick="ir('${esc(w)}')">
+            return e?opcaoHtml(e):`<button type="button" class="cambio-opcao" onclick="irVeiculo('${esc(w)}','Wega','cambio_aut')">
         ${logoMarca("Wega")}<div class="similar-info"><small>Wega</small><b>${esc(w)}</b></div>
       </button>`;}).join("");
           return `<div class="subcartao-cambio" data-opcao-cambio="${esc(cod)}">
       <div class="sub-head"><b>Tecfil ${esc(cod)}</b><span class="selo-opcao">${esc(seloOpcao(cambioTecfil,cod,idx))}</span></div>
       ${wegaHtml?`<div class="cambio-opcoes">${wegaHtml}</div>`:""}
       <div class="similares-mini" id="sim-cambio-${normCod(cod)}"><span class="sem-similar">Buscando similares…</span></div>
-      <button type="button" class="btn-todos" onclick="ir('${esc(cod)}')">Ver todos os similares</button>
+      <button type="button" class="btn-todos" onclick="irVeiculo('${esc(cod)}','Tecfil','cambio_aut')">Ver todos os similares</button>
     </div>`;}).join("")
       : "";
     const wegasAtribuidas=new Set(Object.values(cambioTecfil?.wega_opcoes||{}).flat().map(normCod));
@@ -2241,7 +2266,7 @@ async function mostrarVeiculo(indice,opcoes){
     // junta juntos, nunca dois cartões (pedido Lucas 2026-12-15).
     const opcoesTecfil=cambioTecfil?[cambioTecfil.codigo,
       ...(cambioTecfil.alternativas||[])]:[];
-    const tecfilHtml=opcoesTecfil.map(cod=>`<button type="button" class="cambio-opcao" onclick="ir('${esc(cod)}')">
+    const tecfilHtml=opcoesTecfil.map(cod=>`<button type="button" class="cambio-opcao" onclick="irVeiculo('${esc(cod)}','Tecfil','cambio_aut')">
         ${logoMarca("Tecfil")}<div class="similar-info"><small>Tecfil</small><b>${esc(cod)}</b></div>
       </button>`).join("");
     const cartaoCambio=`<article class="categoria" data-categoria="cambio">
@@ -2254,7 +2279,7 @@ async function mostrarVeiculo(indice,opcoes){
       ${extras.length?`<div id="cambio-extras" hidden><div class="cambio-opcoes">${extras.map(opcaoHtml).join("")}</div></div>
       <button type="button" class="btn-mais-cambio" onclick="const x=document.getElementById('cambio-extras');x.hidden=!x.hidden;this.textContent=x.hidden?'Mostrar mais ${extras.length} opções de câmbio':'Mostrar menos opções'">Mostrar mais ${extras.length} opções de câmbio</button>`:""}
       <div class="similares-mini" id="sim-cambio"><span class="sem-similar">Buscando similares…</span></div>
-      <button type="button" class="btn-todos" onclick="ir('${esc(cambioTecfil?cambioTecfil.codigo:cambio[0].codigo)}')">
+      <button type="button" class="btn-todos" onclick="irVeiculo('${esc(cambioTecfil?cambioTecfil.codigo:cambio[0].codigo)}','${cambioTecfil?"Tecfil":"Wega"}','cambio_aut')">
         Ver todos os similares</button>`}
     </article>`;
     const posCabine=categorias.findIndex(([cat])=>cat==="cabine");
@@ -2271,7 +2296,7 @@ async function mostrarVeiculo(indice,opcoes){
   window.scrollTo({top:$("painel-aplicacoes").offsetTop,behavior:"smooth"});
   for(const [cat] of categorias){
     const item=v.filtros[cat]; if(!item) continue;
-    const itens=await similaresCategoria(item.codigo);
+    const itens=await similaresCategoria(item.codigo,item.marca||v.fonte_marca||"Tecfil",cat);
     const el=$("sim-"+cat); if(!el) continue;
     renderSimilaresVeiculo(el,itens,item);
   }
@@ -2283,7 +2308,7 @@ async function mostrarVeiculo(indice,opcoes){
       for(const cod of [cambioTecfil.codigo,...cambioTecfil.alternativas]){
         const excluir=new Set([cambioTecfil.codigo,...cambioTecfil.alternativas,
           ...((cambioTecfil.wega_opcoes&&cambioTecfil.wega_opcoes[cod])||[])].map(normCod));
-        const itens=(await similaresCategoria(cod))
+        const itens=(await similaresCategoria(cod,"Tecfil","cambio_aut"))
           .filter(i=>!excluir.has(normCod(i.codigo)));
         const el=$("sim-cambio-"+normCod(cod));
         if(el) renderSimilaresVeiculo(el,itens,{});
@@ -2291,7 +2316,7 @@ async function mostrarVeiculo(indice,opcoes){
     }else{
       const opcoes=new Set([...cambio.map(e=>e.codigo),
         ...(cambioTecfil?[cambioTecfil.codigo]:[])]);
-      const itens=(await similaresCategoria(cambioTecfil?cambioTecfil.codigo:cambio[0].codigo))
+      const itens=(await similaresCategoria(cambioTecfil?cambioTecfil.codigo:cambio[0].codigo,cambioTecfil?"Tecfil":"Wega","cambio_aut"))
         .filter(i=>!opcoes.has(String(i.codigo).replace(/-/g,"")));
       const el=$("sim-cambio");
       if(el) renderSimilaresVeiculo(el,itens,{});
