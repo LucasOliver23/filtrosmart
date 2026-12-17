@@ -551,6 +551,122 @@
     .identidade{padding-left:9px}
     .hero h2{font-size:33px}
   }
+
+  /* ===== Modo compacto com resultado aberto (2026-12-17, Lucas) =====
+     Pesquisou, o hero grande sai e busca+abas ficam fixas no topo:
+     os principais cabem na tela sem arrastar nem diminuir zoom,
+     igual no celular, tablet e site. Visual aprovado mantido. */
+  body.compacto header{padding-bottom:10px}
+  body.compacto .hero{display:none!important}
+  body.compacto .header-inner{padding:8px 22px 2px}
+  body.compacto .arte-topo{width:74px;height:42px}
+  body.compacto .titulo-app h1{font-size:24px}
+  body.compacto .titulo-app p{font-size:12px;margin-top:2px}
+  body.compacto .stat{padding:5px 12px}
+  body.compacto .stat b{font-size:16px}
+  body.compacto .engrenagem{width:42px;height:42px;font-size:22px}
+  body.compacto main{margin-top:8px}
+  body.compacto .busca-wrap{position:sticky;top:0;z-index:7;background:#e8eff7;
+    padding:8px 0 6px}
+  body.compacto .campo-busca input{font-size:18px;padding:11px 0}
+  body.compacto .btn-buscar{min-height:46px;font-size:17px;padding:0 26px}
+  body.compacto .limpar{width:38px;height:38px}
+  body.compacto .abas{position:sticky;top:0;z-index:7;background:#e8eff7;
+    margin:0 0 10px;padding:2px 0 8px}
+  body.compacto .busca-wrap:not([hidden])+.abas{top:60px}
+  body.compacto .abas button{min-height:44px;padding:8px 4px;font-size:15px}
+  body.compacto .card{padding:12px 14px;margin-bottom:12px}
+  body.compacto .check{width:28px;height:28px;font-size:16px}
+  body.compacto .resultado-topo h2{font-size:18px}
+  body.compacto .resultado-topo p{font-size:13px}
+  body.compacto .resultado-hero{grid-template-columns:62px minmax(0,1fr);gap:10px;margin-top:7px}
+  body.compacto .foto-filtro .moldura{min-height:54px;padding:3px 2px 0}
+  body.compacto .foto-filtro .moldura svg{width:42px}
+  body.compacto .foto-filtro small{font-size:9px;margin-top:2px}
+  body.compacto .identidade{padding-left:10px}
+  body.compacto .selo-marca{display:none}
+  body.compacto .identidade .marca-grande{font-size:24px;display:inline}
+  body.compacto .identidade .codigo-grande{display:inline;font-size:17px;margin-left:8px}
+  body.compacto .selo{padding:3px 9px;font-size:11px;margin-top:5px}
+  body.compacto .desc{font-size:12.5px;margin-top:5px;display:-webkit-box;
+    -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  body.compacto .ficha-medidas{flex-wrap:nowrap;overflow-x:auto;margin-top:8px;
+    padding:7px 10px;font-size:12.5px;scrollbar-width:none}
+  body.compacto .ficha-medidas::-webkit-scrollbar{display:none}
+  body.compacto .ficha-medidas b{white-space:nowrap}
+  body.compacto .ficha-medidas .medida{white-space:nowrap;padding:2px 9px}
+  body.compacto .similares-barra{padding:7px 12px;margin-top:9px}
+  body.compacto .similares-barra h3{font-size:16px}
+  body.compacto .linhas{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:8px}
+  body.compacto .linha-similar{padding:7px 6px;gap:4px;border-radius:12px}
+  body.compacto .logo-marca{min-height:34px;font-size:12px;padding:3px 5px}
+  body.compacto .logo-marca.com-logo{height:38px;padding:3px 5px}
+  body.compacto .logo-marca.com-logo img{max-height:30px}
+  body.compacto .linha-info b{font-size:11px}
+  body.compacto .linha-info span{font-size:16px}
+  body.compacto .btn-largo{min-height:46px;margin-top:10px;padding:10px 12px;font-size:15px}
+  body.compacto .acoes-resultado{gap:8px;margin-top:12px}
+  body.compacto .acoes-resultado button{min-height:48px;font-size:15px;padding:10px 8px}
+  body.compacto .acoes-resultado .roxo{min-height:46px}
+  body.compacto .confirmacao{padding:12px;margin-top:12px}
+  body.compacto .confirmacao select{min-height:46px;padding:10px 12px}
+  body.compacto .confirmacao .acoes button{min-height:46px;padding:10px}
+  /* Por Veiculo compacto: busca do veiculo enxuta e categorias
+     em mais colunas, sem perder o toque (min. 44px nos botoes). */
+  body.compacto .veiculo-titulo{font-size:20px}
+  body.compacto .veiculo-sub{font-size:13px}
+  body.compacto .veiculo-tipos{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  body.compacto .veiculo-tipos::-webkit-scrollbar{display:none}
+  body.compacto .veiculo-tipos button{white-space:nowrap;padding:7px 13px}
+  body.compacto .veiculo-busca{gap:8px}
+  body.compacto .veiculo-busca input[type=search]{padding:11px 13px;font-size:17px}
+  body.compacto .veiculo-busca .btn-buscar{min-height:46px}
+  body.compacto .veiculo-selects select{min-height:44px;padding:9px 11px}
+  body.compacto .veiculo-voltar{min-height:38px;padding:7px 14px;margin-bottom:7px}
+  body.compacto .categorias{gap:8px;margin-top:8px}
+  body.compacto .categoria{padding:8px}
+  body.compacto .categoria .btn-todos{min-height:36px;margin-top:6px}
+  @media(max-width:1279px){body.compacto .linhas{grid-template-columns:repeat(5,minmax(0,1fr))}}
+  @media(min-width:761px) and (max-width:1023px){
+    body.compacto .linhas{grid-template-columns:repeat(4,minmax(0,1fr))}
+    body.compacto .categorias{grid-template-columns:repeat(3,minmax(0,1fr))}
+    body.compacto .header-inner{padding:8px 18px 2px}
+  }
+  @media(max-width:760px){
+    body.compacto .header-inner{padding:7px 14px 2px}
+    body.compacto .arte-topo{width:60px;height:34px}
+    body.compacto .titulo-app h1{display:block;font-size:21px}
+    body.compacto .titulo-app p{display:none}
+    body.compacto .engrenagem{width:38px;height:38px;font-size:20px}
+    body.compacto main{margin-top:6px}
+    body.compacto .campo-busca input{font-size:17px;padding:10px 0}
+    body.compacto .btn-buscar{min-height:44px;font-size:15px;padding:0 15px}
+    body.compacto .busca-wrap:not([hidden])+.abas{top:58px}
+    body.compacto .abas{gap:6px}
+    body.compacto .abas button{min-height:42px;font-size:12.5px}
+    body.compacto .card{padding:11px 10px}
+    body.compacto .resultado-hero{grid-template-columns:54px minmax(0,1fr)}
+    body.compacto .foto-filtro .moldura{min-height:48px}
+    body.compacto .foto-filtro .moldura svg{width:36px}
+    body.compacto .identidade .marca-grande{font-size:21px}
+    body.compacto .identidade .codigo-grande{font-size:15px}
+    body.compacto .linhas{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+    body.compacto .linha-similar{padding:6px 5px;gap:3px}
+    body.compacto .logo-marca{min-height:30px}
+    body.compacto .logo-marca.com-logo{height:32px}
+    body.compacto .logo-marca.com-logo img{max-height:24px}
+    body.compacto .linha-info span{font-size:14.5px}
+    body.compacto .categorias{grid-template-columns:repeat(2,minmax(0,1fr))}
+    body.compacto .similar-mini .logo-marca,body.compacto .cambio-opcao .logo-marca{flex-basis:44px}
+    body.compacto .similar-mini b,body.compacto .cambio-opcao b{font-size:13.5px}
+    body.compacto .categoria h3{font-size:13px}
+    body.compacto .categoria .tecfil-codigo{font-size:16px}
+    body.compacto .veiculo-selects{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  }
+  @media(max-width:340px){
+    body.compacto .linhas{grid-template-columns:repeat(2,minmax(0,1fr))}
+    body.compacto .categorias{grid-template-columns:1fr}
+  }
 </style>
 </head>
 <body>
@@ -1202,7 +1318,16 @@ function filtroSvg(tipo){
     <path d="M27 24v76q0 13 43 13t43-13V24" fill="#f6b51e"/>${pregas}
     <ellipse cx="70" cy="104" rx="43" ry="11" fill="#222"/></svg>`;
 }
-function limparBusca(){$("q").value="";$("q").focus();}
+// Modo compacto (Lucas 2026-12-17): resultado aberto encolhe o
+// topo (hero some, busca+abas fixas) p/ os principais caberem na
+// tela sem arrastar/zoom, celular, tablet e site no mesmo formato.
+function modoCompacto(on){document.body.classList.toggle("compacto",!!on);}
+let painelInicioHtml=null;
+function limparBusca(){
+  $("q").value=""; resultadoAtual=null; modoCompacto(false);
+  if(painelInicioHtml){$("painel-resultado").innerHTML=painelInicioHtml;
+    preencherFaixaMarcas();}
+  window.scrollTo({top:0,behavior:"smooth"}); $("q").focus();}
 function sessaoAdmin(){try{return JSON.parse(localStorage.getItem("fs-admin")||"null")}catch(e){return null}}
 function sessaoCliente(){try{return JSON.parse(localStorage.getItem("fs-cliente")||"null")}catch(e){return null}}
 function temSessao(){return !!(sessaoAdmin()||sessaoCliente())}
@@ -1694,6 +1819,9 @@ function aba(nome){
   // Trocar de aba só esconde (hidden), então busca e resultado de cada
   // uma ficam guardados ao voltar.
   const soSimilares=nome==="resultado";
+  // Voltou p/ Similares sem resultado aberto: hero volta (inicio).
+  if(soSimilares&&!resultadoAtual&&
+     $("painel-resultado").querySelector(".inicio-vazio"))modoCompacto(false);
   const hero=$("hero"); if(hero)hero.hidden=!soSimilares;
   const busca=$("busca-codigo"); if(busca)busca.hidden=!soSimilares;
   ["resultado","favoritos","historico","aplicacoes","planilhas"].forEach(n=>{
@@ -1749,6 +1877,7 @@ async function buscar(escolha){
     if(opcao){ contextoBuscaVeiculo=null; return buscar(opcao.escolha); }
     renderEscolha(r); return; }
   if(!r.encontrado){
+    modoCompacto(true);
     $("painel-resultado").innerHTML=`<div class="card vazio">🤔<br><b>${esc(codigo.toUpperCase())} ainda não foi encontrado</b><br>
       Não vamos inventar um similar. Peça a investigação que a gente confere para você.
       ${(r.sugestoes||[]).length?`<div class="atalhos" style="justify-content:center">${r.sugestoes.map(s=>{
@@ -1793,6 +1922,7 @@ async function buscar(escolha){
 // 5000480 Caterpillar combustível x Ford lubrificante): a pessoa
 // escolhe qual é o dela; os grupos nunca são misturados.
 function renderEscolha(r){
+  modoCompacto(true);
   ultimaEscolha=r;
   const codigo=String(r.codigo||"").toUpperCase();
   $("painel-resultado").innerHTML=`<article class="card">
@@ -1909,6 +2039,7 @@ async function atualizarFichaMedidas(marca,codigo){
 }
 function renderResultado(){
   if(!resultadoAtual) return;
+  modoCompacto(true);
   const FM=window.FiltroSmartMarcas;
   const {codigo,org,d0,expandido,mostrarInternacionais}=resultadoAtual;
   const semPrincipal=!org.principais.length;
@@ -2340,6 +2471,7 @@ async function trocarOpcaoCategoria(cat,codigo,btn){
 async function mostrarVeiculo(indice,opcoes){
   const v=veiculosOpcoes[indice]; if(!v) return;
   veiculoSelecionado=indice; veiculoTela="detalhe";
+  modoCompacto(true);
   if(!opcoes||!opcoes.semHistorico){
     try{history.pushState({fsVeiculo:"detalhe"},"",location.href);}catch(e){}
   }
@@ -2525,6 +2657,7 @@ function favoritar(){if(!ultimo?.encontrado)return;
     resumo:(ultimo.grupos||ultimo.declaracoes[0].grupos).slice(0,4).map(g=>g.marca+" "+g.codigos[0].codigo).join(" · ")});
   toast("Favoritado ★");}
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter")buscar()});
+painelInicioHtml=$("painel-resultado").innerHTML;
 if(!location.hash.includes("access_token"))migrarListasAntigas();atualizarBoasVindas();visibilidadeStats();atualizarStats();capturarSessaoGoogle();renderFontes();preencherFaixaMarcas();
 </script>
 </body>
