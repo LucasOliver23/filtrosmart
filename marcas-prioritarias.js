@@ -1238,43 +1238,6 @@
     }).map(function (a) { return a.entrada; });
   }
 
-  // ---- Lubrificação (piloto curado, lubrificacao.json.gz) ----
-  // Casamento estrito com a linha do Por Veículo: montadora e modelo
-  // exatos, motor/descricao/combustivel por termos exigidos e anos
-  // cruzando. Registro sem casamento provado nao aparece; campo sem
-  // prova vai null no dado e a tela mostra "nao confirmado".
-  function lubrificacaoDoVeiculo(registros, v) {
-    if (!registros || !v) return [];
-    var mont = montadoraVeiculo(v.montadora), modelo = textoVeiculo(v.modelo);
-    var motor = textoVeiculo(v.motor), desc = textoVeiculo(v.descricao);
-    var comb = textoVeiculo(v.combustivel);
-    var de = anoNumero(v.ano_de, 1900);
-    var ate = v.ano_ate === ">" || !v.ano_ate ? 2100 : anoNumero(v.ano_ate, 2100);
-    function contem(texto, termos) {
-      return (termos || []).every(function (t) {
-        return texto.indexOf(textoVeiculo(t)) >= 0; });
-    }
-    function algum(texto, termos) {
-      return !(termos || []).length || (termos || []).some(function (t) {
-        return texto.indexOf(textoVeiculo(t)) >= 0; });
-    }
-    return (registros || []).filter(function (r) {
-      var c = r.casamento || {};
-      if (montadoraVeiculo(c.montadora) !== mont) return false;
-      var modelos = (c.modelos || []).map(textoVeiculo);
-      if (modelos.indexOf(modelo) < 0) return false;
-      if (!contem(motor, c.motor_contem)) return false;
-      if ((c.motor_nao || []).some(function (t) {
-        return motor.indexOf(textoVeiculo(t)) >= 0; })) return false;
-      if (!contem(desc, c.descricao_contem)) return false;
-      if (!algum(desc, c.descricao_algum)) return false;
-      if (!algum(comb, c.combustivel_algum)) return false;
-      if (c.ano_de && c.ano_de > ate) return false;
-      if (c.ano_ate && c.ano_ate < de) return false;
-      return true;
-    });
-  }
-
   var api = {
     MARCAS_PRINCIPAIS: MARCAS_PRINCIPAIS,
     LOGOS: LOGOS,
@@ -1312,8 +1275,7 @@
     interpretarBuscaVeiculo: interpretarBuscaVeiculo,
     buscarVeiculos: buscarVeiculos,
     assinaturaFiltros: assinaturaFiltros,
-    cambioDoVeiculo: cambioDoVeiculo,
-    lubrificacaoDoVeiculo: lubrificacaoDoVeiculo
+    cambioDoVeiculo: cambioDoVeiculo
   };
   global.FiltroSmartMarcas = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
