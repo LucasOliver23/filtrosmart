@@ -413,9 +413,17 @@
     // com o grupo mestra da mesma marca sai da escolha (continua
     // pesquisável pelo código-base dela, ex.: WO640, e na fila);
     // colisão real entre grupos mestra (5000480) continua escolha.
+    // Idem respiro hidraulico (2026-12-17, caso Lucas HYVA
+    // 8102117): a linha Newtec AF1968 (hidraulico, elemento
+    // especial) cita HYVA 8102117, que ja esta no grupo mestra
+    // SA12519 (ar/respiro pequeno WR-302/C8005); pendente
+    // HIDRAULICO x mestra AR da mesma marca nao cria escolha -
+    // buscar AF1968 continua escolha Fleetguard x Newtec, porque
+    // la a marca do codigo e diferente.
     var incompativeis = { "AR|LUBRIFICANTE": 1, "LUBRIFICANTE|AR": 1,
       "AR|COMBUSTÍVEL": 1, "COMBUSTÍVEL|AR": 1,
-      "LUBRIFICANTE|COMBUSTÍVEL": 1, "COMBUSTÍVEL|LUBRIFICANTE": 1 };
+      "LUBRIFICANTE|COMBUSTÍVEL": 1, "COMBUSTÍVEL|LUBRIFICANTE": 1,
+      "HIDRÁULICO|AR": 1, "AR|HIDRÁULICO": 1 };
     function familiaTipo(x) {
       return tipoChave(x.tipo, x.descricao).replace(/^KIT /, "");
     }
