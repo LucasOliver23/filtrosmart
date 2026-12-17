@@ -2004,7 +2004,6 @@ function renderResultado(){
         <div class="marca-grande">${esc(destaque.marca)}</div>
         <div class="codigo-grande">Código: <b>${esc(destaque.codigo)}</b></div>
         ${tipoPT.selo?`<span class="selo tipo">${esc(tipoPT.selo)}</span>`:""}
-        <span class="selo">✓ confirmado em catálogo</span>
       </div>
     </div>
     ${tf.descricao&&!tipoPT.generica?`<div class="desc">${esc(tf.descricao.slice(0,300))}</div>`:""}
