@@ -644,7 +644,10 @@
     // visível da mesma marca; buscou por ela, ela aparece (consultado).
     if (c.varianteOculta && !c.consultado) pontos -= 5000;
     pontos += (c.citacoes || 1) * 30;
-    if (normalizarMarca(c.papel || "") === "BASE") pontos += 8;
+    // Papel "base" NAO da bonus (Lucas 2026-12-17, LF4054): codigo
+    // que entrou como produto-base de outra linha (PSL5450, USH962,
+    // P557624) passava na frente do comercial confirmado (PSL962,
+    // USL962, P553771). Quem prova e citacao/confirmacao, nao papel.
     if (/^[A-Z]{1,4}\d{2,6}[A-Z]{0,3}$/.test(cod)) pontos += 20;
     else if (/^[A-Z]{2,4}\d/.test(cod)) pontos += 5;
     if (cod.length <= 9) pontos += 10;
