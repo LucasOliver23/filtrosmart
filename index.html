@@ -73,8 +73,13 @@
   .desc{color:var(--mut);font-size:13px;margin-top:7px;line-height:1.5;white-space:pre-line}
   .contador{color:#33475f;font-size:14px;margin-top:12px;line-height:1.5}
   .contador b{color:#075fb8}
-  .confirmacao{background:#eaf4ff;border:1px solid #bcd9ff;border-radius:17px;padding:16px;margin-top:16px}
-  .confirmacao h3{font-size:18px;color:#073a75;margin-bottom:5px}
+  .confirmacao{background:#eaf4ff;border:1px solid #bcd9ff;border-radius:17px;padding:0;margin-top:16px;overflow:hidden}
+  .confirmacao-titulo{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+    min-height:54px;padding:14px 16px;background:transparent;border:0;cursor:pointer;text-align:left;
+    font-size:18px;font-weight:800;color:#073a75}
+  .confirmacao-titulo:focus-visible{outline:3px solid #075fb8;outline-offset:-3px}
+  .confirmacao-titulo .seta{font-size:20px;line-height:1;flex:none}
+  .confirmacao-corpo{padding:0 16px 16px}
   .confirmacao p{color:#33475f;font-size:14px;line-height:1.5}
   .confirmacao select{width:100%;min-height:54px;margin-top:12px;padding:13px 14px;border-radius:12px;
     border:2px solid #9ec9f5;background:#fff;color:var(--ink);font-size:17px;font-weight:700;max-width:100%}
@@ -596,7 +601,9 @@
   body.compacto .acoes-resultado{gap:8px;margin-top:12px}
   body.compacto .acoes-resultado button{min-height:48px;font-size:15px;padding:10px 8px}
   body.compacto .acoes-resultado .roxo{min-height:46px}
-  body.compacto .confirmacao{padding:12px;margin-top:12px}
+  body.compacto .confirmacao{margin-top:12px}
+  body.compacto .confirmacao-titulo{min-height:48px;padding:11px 14px;font-size:16px}
+  body.compacto .confirmacao-corpo{padding:0 12px 12px}
   body.compacto .confirmacao select{min-height:46px;padding:10px 12px}
   body.compacto .confirmacao .acoes button{min-height:46px;padding:10px}
   /* Por Veiculo compacto: busca do veiculo enxuta e categorias
@@ -1897,7 +1904,7 @@ async function buscar(escolha){
   const consultadoIntl=(org.internacionais||[]).some(g=>g.codigos.some(c=>c.consultado));
   resultadoAtual={codigo,org,d0:r.declaracoes[0],opcoes:r.opcoes||null,
     tipoFonte:r.declaracoes.find(d=>tipoPortugues(d.tipo,d.descricao).selo)||r.declaracoes[0],
-    expandido:false,mostrarInternacionais:consultadoIntl,selecionado:null};
+    expandido:false,mostrarInternacionais:consultadoIntl,selecionado:null,confirmacaoAberta:false};
   ultimo.grupos=grupos;
   renderResultado();
   // Achou na base: IA/cruzamento NÃO roda sozinho (tela longa e
@@ -1957,6 +1964,7 @@ function focarConfirmacao(marca,codigo){
     document.querySelectorAll(".linha-similar").forEach(x=>
       x.classList.toggle("sel",x.dataset.chave===marca+"|"+codigo));
   }
+  if(resultadoAtual&&!resultadoAtual.confirmacaoAberta)alternarConfirmacao(true);
   document.querySelector(".confirmacao")?.scrollIntoView({behavior:"smooth",block:"center"});
   sel?.focus({preventScroll:true});
 }
@@ -2032,15 +2040,19 @@ function renderResultado(){
       <button type="button" class="roxo" onclick="pesquisarIA('${esc(codigo.toUpperCase())}')">Buscar mais nos catálogos <span>›</span></button>
     </div>
     <div id="ia-resultado"></div>
-    <section class="confirmacao" aria-label="Confirmar no catálogo oficial">
-      <h3>Confirmar no catálogo oficial</h3>
-      <p>Toque num cartão acima ou escolha aqui e abra o catálogo oficial da marca para conferir. Quem confirma é você, no site oficial.</p>
-      <select id="sel-confirmar" aria-label="Marca e código para confirmar" onchange="atualizarConfirmacao()">${opcoes}</select>
-      <div class="acoes">
-        <button type="button" id="btn-catalogo-oficial" onclick="confirmarOficialSelecionado()">Abrir catálogo oficial ↗</button>
-        <button type="button" id="btn-nao-bate" onclick="naoBateSelecionado()">⚠ O código não bate</button>
+    <section class="confirmacao${resultadoAtual.confirmacaoAberta?" aberta":""}" aria-label="Confirmar no catálogo oficial">
+      <button type="button" class="confirmacao-titulo" id="btn-confirmacao"
+        aria-expanded="${resultadoAtual.confirmacaoAberta?"true":"false"}" aria-controls="confirmacao-corpo"
+        onclick="alternarConfirmacao()"><span>Confirmar no catálogo oficial</span><span class="seta" aria-hidden="true">${resultadoAtual.confirmacaoAberta?"▾":"▸"}</span></button>
+      <div class="confirmacao-corpo" id="confirmacao-corpo"${resultadoAtual.confirmacaoAberta?"":" hidden"}>
+        <p>Em caso de dúvida sobre o código encontrado, entre pelo catálogo oficial da marca para confirmar.</p>
+        <select id="sel-confirmar" aria-label="Marca e código para confirmar" onchange="atualizarConfirmacao()">${opcoes}</select>
+        <div class="acoes">
+          <button type="button" id="btn-catalogo-oficial" onclick="confirmarOficialSelecionado()">Abrir catálogo oficial ↗</button>
+          <button type="button" id="btn-nao-bate" onclick="naoBateSelecionado()">⚠ O código não bate</button>
+        </div>
+        <p class="dica" id="dica-confirmar"></p>
       </div>
-      <p class="dica" id="dica-confirmar"></p>
     </section>
    </article>`;
   atualizarConfirmacao();
@@ -2063,6 +2075,16 @@ function atualizarConfirmacao(){
         ? "Abre a busca oficial da "+oficial.marca+" já com "+item.codigo+"."
         : "Abre o catálogo oficial da "+oficial.marca+"; "+item.codigo+" é copiado para colar na busca de lá.")
     : "Site oficial da "+item.marca+" ainda não cadastrado — aguardando o link do dono. O aviso “o código não bate” continua valendo.";
+}
+function alternarConfirmacao(abrir){
+  if(!resultadoAtual) return;
+  resultadoAtual.confirmacaoAberta=abrir===true?true:!resultadoAtual.confirmacaoAberta;
+  const aberta=resultadoAtual.confirmacaoAberta;
+  const secao=document.querySelector(".confirmacao"), corpo=$("confirmacao-corpo"), btn=$("btn-confirmacao");
+  if(secao)secao.classList.toggle("aberta",aberta);
+  if(corpo)corpo.hidden=!aberta;
+  if(btn){btn.setAttribute("aria-expanded",aberta?"true":"false");
+    const seta=btn.querySelector(".seta"); if(seta)seta.textContent=aberta?"▾":"▸";}
 }
 function alternarTodos(){
   if(!resultadoAtual) return;
