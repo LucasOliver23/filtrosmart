@@ -1200,7 +1200,7 @@
 // e a busca roda local — abre de qualquer lugar, sem servidor ligado.
 let BASE=null, INDICE=new Map(), CODIGOS_BASE=[];
 const normJs=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-const PAPEIS=["base","concorrente","OEM","kit","interno"];
+const PAPEIS=["base","concorrente","OEM","kit","interno","substituido"];
 async function carregarBase(){
   if(BASE) return BASE;
   const resp=await fetch("base.json.gz");
