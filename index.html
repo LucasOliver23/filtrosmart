@@ -750,6 +750,30 @@
     main{margin-top:12px}
   }
   @media(max-width:390px){header{height:clamp(137px,42.8vw,167px)}}
+
+  /* ===== Padrao unico igual tablet (Lucas 2026-12-18) =====
+     Site, tablet e celular com a mesma composicao do tablet:
+     foto inteira no topo, busca, abas, card, faixa de marcas,
+     beneficios 2x2 e barra inferior. Sem menu lateral divergente
+     no site; so as proporcoes mudam por largura, sem laterais
+     na foto e sem cortar logo/veiculos/filtros. */
+  body{padding-left:0!important;
+    background:linear-gradient(180deg,#020c20 0,#031631 330px,#e8eff7 330px)}
+  .lateral{display:none!important}
+  header{width:min(1180px,100%);margin:0 auto;height:clamp(270px,40vh,330px)}
+  main{max-width:1180px;margin-top:14px;padding:0 22px 118px}
+  .barra-inferior{display:grid!important;width:min(1180px,100%)}
+  .beneficios{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  body.compacto,body:has(.hero[hidden]){background:#e8eff7}
+  @media(min-width:761px) and (max-width:1023px){
+    header{height:clamp(235px,34vh,290px)}
+    main{padding:0 18px 112px}
+  }
+  @media(max-width:760px){
+    body{background:#e8eff7}
+    header{height:clamp(140px,42.8vw,300px)}
+    main{margin-top:12px;padding:0 10px 108px}
+  }
 </style>
 </head>
 <body>
