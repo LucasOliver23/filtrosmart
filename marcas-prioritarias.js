@@ -855,6 +855,32 @@
         citacoes.set(chaveCit, (citacoes.get(chaveCit) || 0) + 1);
       });
     });
+    // Pré-passe SUBSTITUÍDO (regra geral, Lucas 2026-12-18, caso
+    // KC573 ao vivo): se o código aparece como "substituido" em
+    // QUALQUER declaração do resultado, a relação de substituição
+    // manda na exibição inteira — mesmo que ele também apareça como
+    // membro comum (base/concorrente/pendente) em outra declaração
+    // do mesmo grupo. Sem este passe, a ocultação dependia da ordem
+    // e do destino (frente/internacional) de cada cópia.
+    function chaveDoCodigo(g, c) {
+      var canonicaBase = marcaPrincipal(g.marca);
+      if (ehAlcoMd(canonicaBase, c.codigo) || ehDonssonG(canonicaBase, c.codigo)) return null;
+      var variante = variantePais(g.marca);
+      var exibicao = canonicaBase || ALIAS_EXIBICAO[normalizarMarca(g.marca)] ||
+        (variante ? variante[0] : String(g.marca || "").trim());
+      return canonicaBase ? "P:" + canonicaBase : "O:" + normalizarMarca(exibicao);
+    }
+    var substituidosMap = new Map();
+    (grupos || []).forEach(function (g) {
+      (g.codigos || []).forEach(function (c) {
+        if (!ehSubstituido(c)) return;
+        var ch = chaveDoCodigo(g, c);
+        if (!ch) return;
+        var kk = ch + "|" + normCodigo(c.codigo);
+        if (!substituidosMap.has(kk) || (!substituidosMap.get(kk) && c.sucessor))
+          substituidosMap.set(kk, c.sucessor || null);
+      });
+    });
     var porChave = new Map();
     var porChaveIntl = new Map();
     (grupos || []).forEach(function (g) {
@@ -886,6 +912,10 @@
             suspeitoInternoMarca(canonica, c.codigo, codigosPorMarca.get(canonica))) return;
         var k = normCodigo(c.codigo);
         if (!k) return;
+        // Substituído em qualquer declaração do resultado: TODAS as
+        // cópias deste código (mesma chave de exibição) herdam a
+        // relação — a cópia comum não "salva" o código da ocultação.
+        var subGlobal = substituidosMap.has(chave + "|" + k);
         var destino = ehInternacional(c) ? grupoIntl : grupo;
         // Mesmo código visível e internacional (declarações diferentes):
         // o visível ganha, não duplica atrás do botão.
@@ -896,9 +926,10 @@
             // Mesmo código base numa declaração e substituído na do
             // sucessor (KC573): a relação de substituição ganha na
             // apresentação — a frente troca para o sucessor.
-            if (ehSubstituido(c)) {
+            if (ehSubstituido(c) || subGlobal) {
               x.papel = "substituido";
-              if (c.sucessor && !x.sucessor) x.sucessor = c.sucessor;
+              var sucMerge = c.sucessor || substituidosMap.get(chave + "|" + k);
+              if (sucMerge && !x.sucessor) x.sucessor = sucMerge;
             }
             // Mesmo código citado por variante visível e oculta: a
             // visível ganha (código confirmado na variante da frente).
@@ -918,6 +949,15 @@
         if (destino.vistos.has(k)) return;
         destino.vistos.add(k);
         var copia = Object.assign({}, c);
+        // Primeira cópia é comum, mas o código é substituído em
+        // outra declaração do resultado: marca já na entrada, para
+        // a filtragem final (frente/Mostrar todos/contadores)
+        // retirar todas as cópias, em qualquer ordem de chegada.
+        if (subGlobal && !ehSubstituido(copia)) {
+          copia.papel = "substituido";
+          if (!copia.sucessor)
+            copia.sucessor = substituidosMap.get(chave + "|" + k) || copia.sucessor;
+        }
         if (variante) {
           copia.variante = normalizarMarca(g.marca);
           copia.varianteOculta = !variante[1];
