@@ -370,6 +370,10 @@
     background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 14px;margin-bottom:16px;
     box-shadow:0 14px 36px #12365e1f}
   .faixa-marcas .fm{display:flex;align-items:center;justify-content:center;padding:4px 14px;min-height:44px}
+  /* Quebra de linha da faixa (todas as telas): linha 1 com 6 logos,
+     linha 2 com Motorfix/Hengst/UFI/Newtec + "e muito mais" agrupados
+     e centrados, igual a foto do tablet do Lucas (2026-12-18). */
+  .faixa-marcas .fm-break{flex:0 0 100%;height:0;padding:0;margin:0}
   .faixa-marcas .fm+.fm{border-left:1px solid var(--line)}
   .faixa-marcas img{max-height:38px;max-width:130px;object-fit:contain}
   /* Motorfix: logo alta (chama + nome), um pouco maior p/ ler igual */
@@ -927,8 +931,11 @@
      Decisao final do Lucas: deixa as laterais mesmo — a tela cheia
      larga ficou feia. Desktop volta ao formato do tablet: hero e
      conteudo centralizados nas proporcoes do tablet (~1080px),
-     faixa de marcas em 2 linhas (6 por linha, logos nos tamanhos
-     do tablet e centrados) e beneficios 2x2 com icones em quadro.
+     faixa de marcas em 2 linhas agrupadas e centradas igual a foto
+     do tablet (linha 1: 6 logos; linha 2: Motorfix, Hengst, UFI,
+     Newtec + "e muito mais", celulas naturais nos tamanhos do
+     tablet, sem distribuir em colunas de 1/6) e beneficios 2x2 com
+     icones em quadro.
      Uma tela sem zoom mantida; tablet e celular nao mudam. */
   @media(min-width:1024px){
     body{background:linear-gradient(180deg,#000724 0,#02163a clamp(240px,31dvh,315px),#e8eff7 clamp(240px,31dvh,315px))}
@@ -941,11 +948,11 @@
     .header-inner{max-width:1080px;width:min(1080px,calc(100% - 48px));margin:0 auto;padding-left:0;padding-right:0}
     main{width:min(1080px,calc(100% - 48px));max-width:none;margin:0 auto;padding-left:0;padding-right:0}
     .barra-inferior{width:min(1080px,100%)}
-    .faixa-marcas{padding:12px 14px;gap:0}
-    .faixa-marcas .fm{flex:0 0 16.666%;box-sizing:border-box;padding:4px 10px;min-height:44px}
+    .faixa-marcas{padding:12px 14px;gap:6px}
+    .faixa-marcas .fm{flex:0 0 auto;padding:4px 14px;min-height:44px}
     .faixa-marcas img{max-height:38px;max-width:130px}
     .faixa-marcas .fm-motorfix img{max-height:50px;max-width:110px}
-    .faixa-marcas .mais{flex:0 0 16.666%;box-sizing:border-box;text-align:center}
+    .faixa-marcas .mais{flex:0 0 auto;text-align:center}
     .beneficios{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
     .beneficio{padding:12px 16px;gap:12px;align-items:center}
     .beneficio .ic{width:44px;height:44px;border-radius:12px}
@@ -958,11 +965,11 @@
     .header-inner{width:min(1040px,calc(100% - 40px))}
     main{width:min(1040px,calc(100% - 40px))}
     .barra-inferior{width:min(1040px,100%)}
-    .faixa-marcas{padding:8px 10px;gap:0}
-    .faixa-marcas .fm{flex:0 0 16.666%;box-sizing:border-box;min-height:36px;padding:3px 8px}
+    .faixa-marcas{padding:8px 10px;gap:6px}
+    .faixa-marcas .fm{flex:0 0 auto;min-height:36px;padding:3px 14px}
     .faixa-marcas img{max-height:30px;max-width:118px}
     .faixa-marcas .fm-motorfix img{max-height:40px;max-width:100px}
-    .faixa-marcas .mais{flex:0 0 16.666%;box-sizing:border-box;text-align:center}
+    .faixa-marcas .mais{flex:0 0 auto;text-align:center}
     .beneficio{padding:9px 13px}
     .beneficio .ic{width:38px;height:38px}
     .beneficio .ic svg{width:21px;height:21px}
@@ -2110,7 +2117,8 @@ function preencherFaixaMarcas(){
   const el=$("faixa-marcas"); if(!el||!window.FiltroSmartMarcas)return;
   const nomes=["TECFIL","WEGA","MAHLE","MANN","DONALDSON","FLEETGUARD","MOTORFIX","HENGST","UFI","NEWTEC"];
   el.innerHTML=nomes.map(n=>{const logo=window.FiltroSmartMarcas.logoMarca(n);
-    return '<span class="fm'+(n==="MOTORFIX"?' fm-motorfix':'')+'">'+(logo?'<img src="'+logo+'" alt="'+n+'">':'<b>'+n+'</b>')+'</span>';}).join("")
+    return '<span class="fm'+(n==="MOTORFIX"?' fm-motorfix':'')+'">'+(logo?'<img src="'+logo+'" alt="'+n+'">':'<b>'+n+'</b>')+'</span>'
+      +(n==="FLEETGUARD"?'<span class="fm-break" aria-hidden="true"></span>':'');}).join("")
     +'<span class="mais">e muito<br>mais…</span>';
 }
 function aba(nome){
