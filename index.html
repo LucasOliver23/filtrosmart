@@ -1280,7 +1280,13 @@ function buscarLocal(codigo,escolha){
   const declaracoes=ids.map(i=>{const d=BASE.decl[i];const grupos=new Map();
     for(const m of BASE.membros[i]){const marca=BASE.marcas[m[0]];
       if(!grupos.has(marca))grupos.set(marca,[]);
-      grupos.get(marca).push({codigo:m[1],papel:PAPEIS[m[2]],consultado:normJs(m[1])===alvo});}
+      const item={codigo:m[1],papel:PAPEIS[m[2]],consultado:normJs(m[1])===alvo};
+      // Substituído: o sucessor é o código-base desta declaração
+      // (o antigo é membro "substituido" da declaração do sucessor);
+      // a tela usa a anotação para mostrar o SUCESSOR na frente e
+      // deixar o antigo só no "Mostrar todos" (caso KC573 -> KC635).
+      if(item.papel==="substituido"&&marca===BASE.marcas[d[0]]) item.sucessor=d[1];
+      grupos.get(marca).push(item);}
     return {marca_base:BASE.marcas[d[0]],codigo_base:d[1],tipo:d[2],descricao:d[3],
             fonte:BASE.fontes[d[4]],grupos:[...grupos].map(([marca,codigos])=>({marca,codigos}))};});
   declaracoes.sort((a,b)=>b.grupos.reduce((n,g)=>n+g.codigos.length,0)-a.grupos.reduce((n,g)=>n+g.codigos.length,0));
@@ -1490,7 +1496,12 @@ async function buscarNuvem(codigo,cfg,escolha){
     const grupos=new Map();
     for(const m of todos.filter(x=>x.declaracao_id===d.id)){
       if(!grupos.has(m.marca))grupos.set(m.marca,[]);
-      grupos.get(m.marca).push({codigo:m.codigo,papel:m.papel,consultado:m.codigo_norm===alvo});}
+      const item={codigo:m.codigo,papel:m.papel,consultado:m.codigo_norm===alvo};
+      // Substituído: sucessor = código-base da declaração (mesma
+      // anotação da busca local; a frente mostra o sucessor).
+      if(m.papel==="substituido"&&FM.marcaChave(m.marca)===FM.marcaChave(d.marca_base))
+        item.sucessor=d.codigo_base;
+      grupos.get(m.marca).push(item);}
     return {marca_base:d.marca_base,codigo_base:d.codigo_base,tipo:d.tipo,descricao:d.descricao||"",
             fonte:d.fonte,grupos:[...grupos].map(([marca,codigos])=>({marca,codigos}))};});
   return {encontrado:true,codigo,declaracoes,
@@ -2302,8 +2313,17 @@ function renderResultado(){
   // Marca/código em destaque: o item consultado, quando identificado.
   // Buscando pelo código interno (ex.: HF050850) o grupo é encontrado,
   // mas o destaque mostra o código normal, nunca o interno.
+  // Buscando por código SUBSTITUÍDO (ex.: KC573, fora de linha) o
+  // destaque é o SUCESSOR (KC635): o antigo fica oculto da frente e
+  // só aparece no "Mostrar todos".
   let destaque={marca:d0.marca_base,codigo:d0.codigo_base};
-  for(const g of [...org.principais,...org.resto,...(org.internacionais||[])]){
+  let sucDestaque=null;
+  for(const g of [...org.principais,...org.resto]){
+    const s=g.codigos.find(c=>c.sucessorDoConsultado);
+    if(s){sucDestaque={marca:g.marca,codigo:s.codigo};break;}
+  }
+  if(sucDestaque) destaque=sucDestaque;
+  else for(const g of [...org.principais,...org.resto,...(org.internacionais||[])]){
     const achado=g.codigos.find(c=>c.consultado);
     if(achado){destaque={marca:g.marca,codigo:achado.codigo};break;}
   }
