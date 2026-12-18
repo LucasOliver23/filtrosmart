@@ -370,6 +370,8 @@
   .faixa-marcas .fm{display:flex;align-items:center;justify-content:center;padding:4px 14px;min-height:44px}
   .faixa-marcas .fm+.fm{border-left:1px solid var(--line)}
   .faixa-marcas img{max-height:38px;max-width:130px;object-fit:contain}
+  /* Motorfix: logo alta (chama + nome), um pouco maior p/ ler igual */
+  .faixa-marcas .fm-motorfix img{max-height:50px;max-width:110px}
   .faixa-marcas .fm b{font-style:italic;font-weight:900;color:#33475f}
   .faixa-marcas .mais{color:var(--mut);font-weight:700;font-size:13px;padding:0 8px}
   .beneficios{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
@@ -505,6 +507,7 @@
     .faixa-marcas{padding:13px 8px;gap:2px}
     .faixa-marcas .fm{padding:4px 7px;min-height:38px}
     .faixa-marcas img{max-height:27px;max-width:86px}
+    .faixa-marcas .fm-motorfix img{max-height:38px;max-width:80px}
     .similar-mini .logo-marca,.cambio-opcao .logo-marca{flex-basis:58px}
     .similar-mini b,.cambio-opcao b{font-size:15px}
     .categoria{padding:9px}
@@ -1803,9 +1806,9 @@ async function atualizarStats(tentativa){
 function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";setTimeout(()=>e.style.display="none",2200)}
 function preencherFaixaMarcas(){
   const el=$("faixa-marcas"); if(!el||!window.FiltroSmartMarcas)return;
-  const nomes=["TECFIL","WEGA","MAHLE","MANN","DONALDSON","FLEETGUARD","AUTOMOTIV","HENGST","UFI","NEWTEC"];
+  const nomes=["TECFIL","WEGA","MAHLE","MANN","DONALDSON","FLEETGUARD","MOTORFIX","HENGST","UFI","NEWTEC"];
   el.innerHTML=nomes.map(n=>{const logo=window.FiltroSmartMarcas.logoMarca(n);
-    return '<span class="fm">'+(logo?'<img src="'+logo+'" alt="'+n+'">':'<b>'+n+'</b>')+'</span>';}).join("")
+    return '<span class="fm'+(n==="MOTORFIX"?' fm-motorfix':'')+'">'+(logo?'<img src="'+logo+'" alt="'+n+'">':'<b>'+n+'</b>')+'</span>';}).join("")
     +'<span class="mais">e muito<br>mais…</span>';
 }
 function aba(nome){
