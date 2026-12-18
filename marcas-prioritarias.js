@@ -637,6 +637,14 @@
   //   não entra em grupo nenhum: some da lista, dos contadores e do
   //   seletor de confirmação, mas continua na base para a busca achar
   //   o grupo. Grupo que só tinha código interno não vira linha vazia.
+  // - código substituído (papel "substituido", ex.: KC573) sai de
+  //   TODA a exibição (Lucas 2026-12-18, v2): frente, destaque,
+  //   "Mostrar todos", contadores e seletor de confirmação — quem
+  //   aparece é só o SUCESSOR. organizarGrupos marca o sucessor
+  //   (anotação `sucessor` da busca; flag `sucessorDoConsultado`
+  //   quando o buscado é o antigo) e depois RETIRA o substituído
+  //   dos grupos organizados. O antigo continua na base e na busca:
+  //   buscar por ele abre o grupo, mas ele nunca é listado.
   // - código internacional (papel "internacional", marcado pelo agente:
   //   só catálogo Hifi/Hengst cita, nenhuma planilha brasileira confirma,
   //   ex.: MAHLE LX2676, UFI ALA-8817/2) vai para `internacionais`, fora
@@ -645,6 +653,19 @@
   //   buscar pelo código acha o grupo.
   function ehInternacional(c) {
     return !!c && normalizarMarca(c.papel || "") === "INTERNACIONAL";
+  }
+
+  // Código SUBSTITUÍDO (papel "substituido", marcado pelo agente:
+  // relação de substituição da própria marca, ex.: Mahle KC573 ->
+  // KC635 pelo documento ENG026_17): o código saiu de linha e quem
+  // vale é o SUCESSOR. O antigo continua na base e na busca (buscar
+  // por ele acha o grupo), mas NÃO aparece em lista nenhuma da tela
+  // — nem frente, nem destaque, nem "Mostrar todos", nem contadores
+  // (pedido do Lucas em 2026-12-18, caso KC573, v2). A anotação
+  // `sucessor` (código-base da declaração do sucessor) vem da busca
+  // (buscarLocal/buscarNuvem no index.html).
+  function ehSubstituido(c) {
+    return !!c && normalizarMarca(c.papel || "") === "SUBSTITUIDO";
   }
 
   // Código interno/original de marca principal (pedido do Lucas em
@@ -697,6 +718,11 @@
     var cod = normCodigo(c.codigo);
     var pontos = 0;
     if (c.consultado) pontos += 10000;
+    // Substituído nunca vence a frente (nem como consultado): quem
+    // buscou pelo código antigo vê o SUCESSOR no cartão da marca.
+    if (ehSubstituido(c)) pontos -= 20000;
+    // Sucessor do código substituído que foi buscado: é ele o cartão.
+    if (c.sucessorDoConsultado) pontos += 9000;
     // Variante de país oculta (mapa do Lucas) nunca vence variante
     // visível da mesma marca; buscou por ela, ela aparece (consultado).
     if (c.varianteOculta && !c.consultado) pontos -= 5000;
@@ -759,12 +785,19 @@
   // todos os legítimos de variante visível; marca sem variante no
   // mapa: 1 código. Se só há código de variante oculta, o primeiro
   // aparece mesmo assim (a marca nunca some da frente). Código
-  // consultado sempre entra.
+  // consultado sempre entra — EXCETO o substituído: buscou pelo
+  // código antigo (KC573), o cartão da frente é o sucessor (KC635)
+  // e o antigo não aparece em lista nenhuma (v2).
   function codigosFrente(g) {
     var codigos = (g && g.codigos) || [];
     if (!codigos.length) return [];
-    var visiveis = codigos.filter(function (c) { return !c.varianteOculta; });
-    var base = visiveis.length ? visiveis : codigos.slice(0, 1);
+    // Substituído fora da frente sempre (o sucessor é o cartão).
+    // organizarGrupos já o retirou dos grupos; isto é a rede de
+    // segurança para grupos montados fora dele.
+    var pool = codigos.filter(function (c) { return !ehSubstituido(c); });
+    if (!pool.length) return [];
+    var visiveis = pool.filter(function (c) { return !c.varianteOculta; });
+    var base = visiveis.length ? visiveis : pool.slice(0, 1);
     var frente;
     if (g.marca === "Fleetguard") {
       frente = base.slice();
@@ -778,7 +811,12 @@
       });
     }
     codigos.forEach(function (c) {
-      if (c.consultado && frente.indexOf(c) < 0) frente.push(c);
+      // Sucessor do substituído consultado sempre entra na frente.
+      if (c.sucessorDoConsultado && frente.indexOf(c) < 0) frente.push(c);
+      // Consultado substituído NÃO é forçado para a frente: quem
+      // buscou o código antigo vê o sucessor. Os demais consultados
+      // entram sempre.
+      if (c.consultado && !ehSubstituido(c) && frente.indexOf(c) < 0) frente.push(c);
     });
     return frente;
   }
@@ -855,6 +893,13 @@
           grupo.codigos.forEach(function (x) {
             if (normCodigo(x.codigo) !== k) return;
             if (c.consultado) x.consultado = true;
+            // Mesmo código base numa declaração e substituído na do
+            // sucessor (KC573): a relação de substituição ganha na
+            // apresentação — a frente troca para o sucessor.
+            if (ehSubstituido(c)) {
+              x.papel = "substituido";
+              if (c.sucessor && !x.sucessor) x.sucessor = c.sucessor;
+            }
             // Mesmo código citado por variante visível e oculta: a
             // visível ganha (código confirmado na variante da frente).
             if (variante && variante[1] && x.varianteOculta) {
@@ -880,6 +925,33 @@
         if (canonica) copia.citacoes = citacoes.get(canonica + "|" + k) || 1;
         destino.codigos.push(copia);
       });
+    });
+    // Relação de substituição dentro do grupo já fundido: marca o
+    // sucessor (quando ele está no mesmo grupo da marca) para a
+    // frente e o destaque preferirem ele ao código antigo consultado.
+    porChave.forEach(function (grupo) {
+      var porNorm = new Map();
+      grupo.codigos.forEach(function (c) { porNorm.set(normCodigo(c.codigo), c); });
+      grupo.codigos.forEach(function (c) {
+        if (!ehSubstituido(c) || !c.sucessor) return;
+        var alvoSuc = porNorm.get(normCodigo(c.sucessor));
+        if (alvoSuc && alvoSuc !== c) {
+          alvoSuc.ehSucessor = true;
+          if (c.consultado) alvoSuc.sucessorDoConsultado = true;
+        }
+      });
+    });
+    // Substituído fora de TODA a exibição (v2): a marcação do
+    // sucessor acima já usou a relação; agora o antigo sai dos
+    // grupos organizados — frente, "Mostrar todos", contadores,
+    // destaque e seletor só enxergam o sucessor. Grupo que só
+    // tinha substituído some da exibição (na prática o sucessor
+    // é base da mesma declaração e está no grupo).
+    porChave.forEach(function (grupo) {
+      grupo.codigos = grupo.codigos.filter(function (c) { return !ehSubstituido(c); });
+    });
+    porChaveIntl.forEach(function (grupo) {
+      grupo.codigos = grupo.codigos.filter(function (c) { return !ehSubstituido(c); });
     });
     var todos = Array.from(porChave.values()).filter(function (g) { return g.codigos.length; });
     todos.forEach(function (g) {
@@ -1306,6 +1378,7 @@
     parseMarcaCodigo: parseMarcaCodigo,
     ehCodigoInterno: ehCodigoInterno,
     ehInternacional: ehInternacional,
+    ehSubstituido: ehSubstituido,
     suspeitoInternoMarca: suspeitoInternoMarca,
     ehAlcoMd: ehAlcoMd,
     ehDonssonG: ehDonssonG,

@@ -2314,8 +2314,9 @@ function renderResultado(){
   // Buscando pelo código interno (ex.: HF050850) o grupo é encontrado,
   // mas o destaque mostra o código normal, nunca o interno.
   // Buscando por código SUBSTITUÍDO (ex.: KC573, fora de linha) o
-  // destaque é o SUCESSOR (KC635): o antigo fica oculto da frente e
-  // só aparece no "Mostrar todos".
+  // destaque é o SUCESSOR (KC635): o antigo não aparece em lista
+  // nenhuma da tela — nem frente, nem "Mostrar todos", nem
+  // contadores (organizarGrupos já o retirou dos grupos).
   let destaque={marca:d0.marca_base,codigo:d0.codigo_base};
   let sucDestaque=null;
   for(const g of [...org.principais,...org.resto]){
@@ -2327,7 +2328,13 @@ function renderResultado(){
     const achado=g.codigos.find(c=>c.consultado);
     if(achado){destaque={marca:g.marca,codigo:achado.codigo};break;}
   }
-  if(FM.ehCodigoInterno(destaque.marca,destaque.codigo)){
+  // Rede de segurança do destaque: nunca mostrar código que não
+  // está listado na tela — interno (HF050850) ou substituído
+  // (KC573). Cai para o primeiro código listado do resultado.
+  const codigosExibidos=new Set();
+  for(const g of [...org.principais,...org.resto,...(org.internacionais||[])])
+    for(const c of g.codigos) codigosExibidos.add(normJs(c.codigo));
+  if(FM.ehCodigoInterno(destaque.marca,destaque.codigo)||!codigosExibidos.has(normJs(destaque.codigo))){
     const primeiro=[...org.principais,...org.resto].find(g=>g.codigos.length);
     if(primeiro) destaque={marca:primeiro.marca,codigo:primeiro.codigos[0].codigo};
   }
