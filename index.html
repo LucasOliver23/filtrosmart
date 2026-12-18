@@ -924,27 +924,23 @@
   }
 
   /* ===== Desktop tela cheia igual tablet/celular (Lucas 2026-12-18) =====
-     Print ao vivo do Lucas: hero centralizado de 1040px e conteudo
-     estreito deixavam as laterais vazias no monitor, diferente do
-     tablet/celular. Agora o hero e full-bleed na largura toda
-     (panoramica 3040x480 em cover; o corte e so do fundo estendido,
-     logo/veiculos/filtros inteiros) e o conteudo ocupa a largura
-     util: busca, abas, card, faixa de marcas e beneficios 2x2 com
-     icones em quadro, mesmo padrao do tablet/celular, sem laterais
-     vazias. Uma tela sem zoom mantida; tablet e celular nao mudam.
-     Faixa de marcas igual a do tablet (Lucas 2026-12-18): 2 linhas,
-     6 por linha, logos maiores nos tamanhos do tablet e centrados;
-     antes o desktop punha tudo numa linha so com logos pequenos. */
+     Decisao final do Lucas: deixa as laterais mesmo — a tela cheia
+     larga ficou feia. Desktop volta ao formato do tablet: hero e
+     conteudo centralizados nas proporcoes do tablet (~1080px),
+     faixa de marcas em 2 linhas (6 por linha, logos nos tamanhos
+     do tablet e centrados) e beneficios 2x2 com icones em quadro.
+     Uma tela sem zoom mantida; tablet e celular nao mudam. */
   @media(min-width:1024px){
     body{background:linear-gradient(180deg,#000724 0,#02163a clamp(240px,31dvh,315px),#e8eff7 clamp(240px,31dvh,315px))}
     body.compacto,body:has(.hero[hidden]){background:#e8eff7}
     header{width:100%}
-    .hero-foto{left:0;right:0;width:100%;transform:none;
-      -webkit-mask-image:none;mask-image:none}
+    .hero-foto{left:50%;right:auto;width:min(1080px,100%);transform:translateX(-50%);
+      -webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);
+      mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
     .hero img{object-fit:cover;object-position:center 42%;}
-    .header-inner{max-width:none;width:min(1760px,calc(100% - 48px));margin:0 auto;padding-left:0;padding-right:0}
-    main{width:min(1760px,calc(100% - 48px));max-width:none;padding-left:0;padding-right:0}
-    .barra-inferior{width:min(1760px,calc(100% - 48px))}
+    .header-inner{max-width:1080px;width:min(1080px,calc(100% - 48px));margin:0 auto;padding-left:0;padding-right:0}
+    main{width:min(1080px,calc(100% - 48px));max-width:none;margin:0 auto;padding-left:0;padding-right:0}
+    .barra-inferior{width:min(1080px,100%)}
     .faixa-marcas{padding:12px 14px;gap:0}
     .faixa-marcas .fm{flex:0 0 16.666%;box-sizing:border-box;padding:4px 10px;min-height:44px}
     .faixa-marcas img{max-height:38px;max-width:130px}
@@ -959,9 +955,9 @@
   }
   @media(min-width:1024px) and (max-height:860px){
     body{background:linear-gradient(180deg,#000724 0,#02163a 205px,#e8eff7 205px)}
-    .header-inner{width:min(1560px,calc(100% - 40px))}
-    main{width:min(1560px,calc(100% - 40px))}
-    .barra-inferior{width:min(1560px,calc(100% - 40px))}
+    .header-inner{width:min(1040px,calc(100% - 40px))}
+    main{width:min(1040px,calc(100% - 40px))}
+    .barra-inferior{width:min(1040px,100%)}
     .faixa-marcas{padding:8px 10px;gap:0}
     .faixa-marcas .fm{flex:0 0 16.666%;box-sizing:border-box;min-height:36px;padding:3px 8px}
     .faixa-marcas img{max-height:30px;max-width:118px}
