@@ -922,6 +922,50 @@
     .beneficio .ic{width:38px;height:38px}
     .beneficio .ic svg{width:21px;height:21px}
   }
+
+  /* ===== Desktop tela cheia igual tablet/celular (Lucas 2026-12-18) =====
+     Print ao vivo do Lucas: hero centralizado de 1040px e conteudo
+     estreito deixavam as laterais vazias no monitor, diferente do
+     tablet/celular. Agora o hero e full-bleed na largura toda
+     (panoramica 3040x480 em cover; o corte e so do fundo estendido,
+     logo/veiculos/filtros inteiros) e o conteudo ocupa a largura
+     util: busca, abas, card, faixa de marcas e beneficios 2x2 com
+     icones em quadro, mesmo padrao do tablet/celular, sem laterais
+     vazias. Uma tela sem zoom mantida; tablet e celular nao mudam. */
+  @media(min-width:1024px){
+    body{background:linear-gradient(180deg,#000724 0,#02163a clamp(240px,31dvh,315px),#e8eff7 clamp(240px,31dvh,315px))}
+    body.compacto,body:has(.hero[hidden]){background:#e8eff7}
+    header{width:100%}
+    .hero-foto{left:0;right:0;width:100%;transform:none;
+      -webkit-mask-image:none;mask-image:none}
+    .hero img{object-fit:cover;object-position:center 42%;}
+    .header-inner{max-width:none;width:min(1760px,calc(100% - 48px));margin:0 auto;padding-left:0;padding-right:0}
+    main{width:min(1760px,calc(100% - 48px));max-width:none;padding-left:0;padding-right:0}
+    .barra-inferior{width:min(1760px,calc(100% - 48px))}
+    .faixa-marcas{padding:9px 14px;gap:4px}
+    .faixa-marcas .fm{padding:3px 14px;min-height:36px}
+    .faixa-marcas img{max-height:27px;max-width:120px}
+    .faixa-marcas .fm-motorfix img{max-height:37px;max-width:96px}
+    .beneficios{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+    .beneficio{padding:12px 16px;gap:12px;align-items:center}
+    .beneficio .ic{width:44px;height:44px;border-radius:12px}
+    .beneficio .ic svg{width:24px;height:24px}
+    .beneficio b{font-size:16px}
+    .beneficio small{font-size:13px}
+  }
+  @media(min-width:1024px) and (max-height:860px){
+    body{background:linear-gradient(180deg,#000724 0,#02163a 205px,#e8eff7 205px)}
+    .header-inner{width:min(1560px,calc(100% - 40px))}
+    main{width:min(1560px,calc(100% - 40px))}
+    .barra-inferior{width:min(1560px,calc(100% - 40px))}
+    .faixa-marcas{padding:6px 10px}
+    .faixa-marcas .fm{min-height:30px;padding:2px 10px}
+    .faixa-marcas img{max-height:22px;max-width:100px}
+    .faixa-marcas .fm-motorfix img{max-height:30px;max-width:84px}
+    .beneficio{padding:9px 13px}
+    .beneficio .ic{width:38px;height:38px}
+    .beneficio .ic svg{width:21px;height:21px}
+  }
 </style>
 </head>
 <body>
